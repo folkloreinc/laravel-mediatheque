@@ -2,6 +2,7 @@
 
 namespace Folklore\Mediatheque\Ingest;
 
+use Closure;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Connection;
@@ -24,7 +25,7 @@ use Throwable;
  */
 class TransactionFiles
 {
-    /** @var array<string, list<array{level: int, filesystem: Filesystem, path: string}>> */
+    /** @var array<string, list<array{level: int, filesystem: Filesystem, path: string, keep: (Closure(): bool)|null}>> */
     private array $files = [];
 
     public function __construct(
@@ -34,15 +35,17 @@ class TransactionFiles
     /**
      * Deletes the file if the transaction the connection is in rolls back,
      * or one that encloses it. Outside a transaction, the file stays.
+     *
+     * @param  (Closure(): bool)|null  $keep  Asked after the rollback: true keeps the file
      */
-    public function deleteOnRollBack(ConnectionInterface $connection, Filesystem $filesystem, string $path): void
+    public function deleteOnRollBack(ConnectionInterface $connection, Filesystem $filesystem, string $path, ?Closure $keep = null): void
     {
         $level = $connection->transactionLevel();
         if (! $connection instanceof Connection || $level === 0) {
             return;
         }
 
-        $this->files[(string) $connection->getName()][] = ['level' => $level, 'filesystem' => $filesystem, 'path' => $path];
+        $this->files[(string) $connection->getName()][] = ['level' => $level, 'filesystem' => $filesystem, 'path' => $path, 'keep' => $keep];
     }
 
     public function committed(TransactionCommitted $event): void
@@ -80,7 +83,9 @@ class TransactionFiles
             }
 
             try {
-                $file['filesystem']->delete($file['path']);
+                if ($file['keep'] === null || ! ($file['keep'])()) {
+                    $file['filesystem']->delete($file['path']);
+                }
             } catch (Throwable $exception) {
                 // The application's rollback goes on: the file stays, as it would have
                 $this->exceptions->report($exception);
@@ -91,7 +96,7 @@ class TransactionFiles
     }
 
     /**
-     * @param  list<array{level: int, filesystem: Filesystem, path: string}>  $files
+     * @param  list<array{level: int, filesystem: Filesystem, path: string, keep: (Closure(): bool)|null}>  $files
      */
     private function keep(string $connection, array $files): void
     {
