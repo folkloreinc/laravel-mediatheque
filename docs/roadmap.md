@@ -86,7 +86,7 @@ What the pilot needs for its reserved videos. URL import ([#91](https://github.c
 - [x] URL import behind an SSRF guard (`Source::url()`, [decisions/0032](decisions/0032-url-imports-and-the-ssrf-guard.md), [#91](https://github.com/folkloreinc/laravel-mediatheque/issues/91)), which `laravel-folklore` 2's media references then use, in 2.0.0-alpha.20
 - [ ] `mediaconvert` transcoder, asynchronous, polled by `mediatheque:refresh`
 - [ ] `mediatheque:doctor`, `mediatheque:run-pipeline`
-- [ ] Custom types, renditions and operations through the config and `extend*()`
+- [ ] Decide which `Mediatheque::extend*()` methods 2.0 has, before the release candidate. Types and pipelines in the config, the ffmpeg driver's operations (`transcoders.ffmpeg.operations`), transcoders through `TranscoderManager::extend()`, and the `Prober` and `UrlGenerator` bindings exist ([#187](https://github.com/folkloreinc/laravel-mediatheque/issues/187))
 
 ## Beta: upgrade path and Eclair
 

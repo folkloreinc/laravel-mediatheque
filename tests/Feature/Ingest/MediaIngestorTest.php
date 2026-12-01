@@ -17,6 +17,7 @@ use Folklore\Mediatheque\Ingest\Source;
 use Folklore\Mediatheque\Jobs\ProbeMedia;
 use Folklore\Mediatheque\Models\File;
 use Folklore\Mediatheque\Models\Media;
+use Folklore\Mediatheque\Support\MediathequeConfig;
 use Folklore\Mediatheque\Tests\DatabaseTestCase;
 use Folklore\Mediatheque\Tests\Support\GpsImages;
 use Illuminate\Database\Schema\Blueprint;
@@ -128,6 +129,22 @@ class MediaIngestorTest extends DatabaseTestCase
         $this->assertSame('image/jpeg', $media->original()?->mime());
         $this->assertStringEndsWith('/original.jpg', (string) $polyglot->original()?->path());
         $this->assertSame('shell.php', $media->name());
+    }
+
+    #[Test]
+    public function an_application_registers_its_own_type_in_the_config(): void
+    {
+        config([
+            'mediatheque.types.document' => false,
+            'mediatheque.types.paper' => ['mimes' => ['application/pdf'], 'pipeline' => 'document', 'max_size' => '1M'],
+        ]);
+
+        $media = Mediatheque::ingest($this->upload('media/document.pdf', 'paper.pdf'));
+
+        $this->assertSame('paper', $media->type());
+        $this->assertSame('application/pdf', $media->original()?->mime());
+        $this->assertSame('document', app(MediathequeConfig::class)->type('paper')->pipeline);
+        Bus::assertDispatched(ProbeMedia::class);
     }
 
     #[Test]
