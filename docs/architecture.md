@@ -717,10 +717,11 @@ stubs/                                The provider of the dashboard's gates
 
 ## Dependencies
 
-- Required: `illuminate/*` components the code uses (declared), `symfony/mime`, `symfony/process`, an SVG sanitizer.
+- Required: the `illuminate/*` components the code uses, `guzzlehttp/guzzle` (the HTTP client's options and exceptions), `guzzlehttp/psr7`, `league/flysystem` and `league/flysystem-local`, `nesbot/carbon`, `symfony/console`, `symfony/http-foundation`, `symfony/mime`, `symfony/process`, `symfony/uid`, an SVG sanitizer, and the extensions `ctype`, `dom`, `fileinfo` (content types are sniffed from the bytes), `filter`, `libxml`, `mbstring`, `simplexml` and `tokenizer`.
 - The ffmpeg driver builds its commands with `symfony/process`, without `php-ffmpeg` or `php-ffmpeg-video-streaming`.
-- Suggested: `ext-imagick`, `aws/aws-sdk-php` (MediaConvert), `league/flysystem-aws-s3-v3` (S3 disks), `folklore/laravel-eclair`, `folklore/laravel-image`.
-- Removed: Guzzle, `ramsey/uuid`, `contao/imagine-svg`.
+- Suggested: `ext-curl` (URL imports), `ext-imagick`, `ext-gd` and `ext-exif` (images without Imagick), `aws/aws-sdk-php` (MediaConvert), `league/flysystem-aws-s3-v3` (S3 disks), `folklore/laravel-eclair`, `folklore/laravel-image`.
+- Removed: `ramsey/uuid`, `contao/imagine-svg`.
+- CI checks with `composer-require-checker` that every class, function and constant the code uses comes from a required package or extension; the optional ones are listed in `composer-require-checker.json`.
 
 ## Supported versions
 
