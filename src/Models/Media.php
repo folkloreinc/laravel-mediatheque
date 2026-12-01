@@ -21,6 +21,7 @@ use Folklore\Mediatheque\Exceptions\FileRejected;
 use Folklore\Mediatheque\Exceptions\MediaInUse;
 use Folklore\Mediatheque\Ingest\IngestOptions;
 use Folklore\Mediatheque\Ingest\Source;
+use Folklore\Mediatheque\Jobs\DeleteRunFiles;
 use Folklore\Mediatheque\Jobs\DeleteStoredFiles;
 use Folklore\Mediatheque\Metadata\MetadataKey;
 use Folklore\Mediatheque\Pipelines\Processing;
@@ -395,11 +396,11 @@ class Media extends Model implements MediaContract
             }
         }
 
-        $runs = Models::pipelineRun()::query()
+        $pipelineRuns = Models::pipelineRun()::query()
             ->where('pipelinable_type', $this->getMorphClass())
             ->where('pipelinable_id', $this->getKey())
-            ->pluck('id')
-            ->all();
+            ->get();
+        $runs = $pipelineRuns->modelKeys();
 
         $this->usageRows()->delete();
         Models::file()::query()->where('media_id', $this->getKey())->delete();
@@ -412,6 +413,10 @@ class Media extends Model implements MediaContract
 
         foreach ($stored as $source => $paths) {
             app(Jobs::class)->dispatch((new DeleteStoredFiles($source, array_values(array_unique($paths))))->afterCommit());
+        }
+        // What the runs wrote without recording it (#183)
+        foreach (DeleteRunFiles::forRuns($pipelineRuns) as $job) {
+            app(Jobs::class)->dispatch($job->afterCommit());
         }
 
         return $deleted;

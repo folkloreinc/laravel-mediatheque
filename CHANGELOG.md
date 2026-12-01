@@ -21,6 +21,8 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 - A file ingested with `ingest()` or `replaceOriginal()` inside the application's own transaction is deleted when that transaction rolls back, even after the package's transaction committed, instead of staying on the disk with no row. An application that deleted the original itself after a rollback no longer needs to (#182).
 
+- Force-deleting a media and pruning runs delete the files the runs wrote under their prefix without recording them: the outputs of `keep: false` renditions, and the outputs a rendition wrote before it failed or was canceled (#183).
+
 ## [2.0.0-alpha.19] - 2026-11-26
 
 Rewrite the references to media by id stored in an application's JSON columns with `mediatheque:upgrade --references` (#176).

@@ -293,7 +293,7 @@ A pipeline's renditions are written to its `source`, the original's source by de
 
 - `from`: another rendition it reads from;
 - `when`: `kind` (the probe's kinds: `image`, `video`, `audio`, `document`, `font`, `other`, never a mediatheque type), `mime`, `min_duration`, `max_duration`. A rendition whose condition doesn't match is `skipped`;
-- `keep: false`: an intermediate output, recorded as `completed` with no file. Renditions of the same run read it;
+- `keep: false`: an intermediate output, recorded as `completed` with no file. Renditions of the same run read it. It stays under the run's prefix until the run is pruned or its media is force-deleted;
 - `queue`: the queue of the `ffmpeg` driver's job. Remote drivers ignore it.
 
 The rules are in [decisions/0011](decisions/0011-renditions-on-remote-transcoders.md); the config reader and `mediatheque:doctor` refuse a `when.kind` outside the list.
@@ -647,7 +647,7 @@ Route::middleware(['web', 'auth'])->group(function () {
 
 ## Deletion and replacement
 
-- Deleting a media soft-deletes it. Its files stay until `mediatheque:prune` force-deletes it after `prune.after_days` ([#121](https://github.com/folkloreinc/laravel-mediatheque/issues/121)). Force deletion removes its rows, files, pipeline runs and their renditions, and pivot rows, then deletes its stored files, the original and the renditions, in a queued job (`DeleteStoredFiles`) once committed.
+- Deleting a media soft-deletes it. Its files stay until `mediatheque:prune` force-deletes it after `prune.after_days` ([#121](https://github.com/folkloreinc/laravel-mediatheque/issues/121)). Force deletion removes its rows, files, pipeline runs and their renditions, and pivot rows, then deletes its stored files, the original and the renditions, in a queued job (`DeleteStoredFiles`) once committed. Another job (`DeleteRunFiles`) then deletes what no file row records under the prefixes of its runs: intermediate outputs, and the outputs of a rendition that failed or was canceled while it stored them. Pruning a run does the same for its prefix. The prefixes of runs converted from 1.x, which other files share, are left alone.
 - The application schedules the command:
 
 ```php
