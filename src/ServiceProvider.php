@@ -24,6 +24,7 @@ use Folklore\Mediatheque\Embeds\ImportedOriginal;
 use Folklore\Mediatheque\Events\PipelineCompleted;
 use Folklore\Mediatheque\Images\MediaResolver;
 use Folklore\Mediatheque\Ingest\MediaIngestor;
+use Folklore\Mediatheque\Ingest\TransactionFiles;
 use Folklore\Mediatheque\Monitoring\Monitoring;
 use Folklore\Mediatheque\Pipelines\EloquentRecorder;
 use Folklore\Mediatheque\Probe\LocalProber;
@@ -34,6 +35,8 @@ use Folklore\Mediatheque\Urls\DiskUrlGenerator;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\CachesConfiguration;
+use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider as BaseServiceProvider;
 use Psr\Log\LoggerInterface;
@@ -53,6 +56,7 @@ class ServiceProvider extends BaseServiceProvider
         $this->app->singleton(Recorder::class, EloquentRecorder::class);
         $this->app->singleton(TranscoderManager::class);
         $this->app->singleton(Monitoring::class);
+        $this->app->singleton(TransactionFiles::class);
 
         // The 1.x API, deprecated until 3.0
         $this->app->singleton(TypeFactory::class, LegacyTypes::class);
@@ -65,6 +69,10 @@ class ServiceProvider extends BaseServiceProvider
 
         // An embed's import in ImportMode::ReplaceOriginal replaces its original once downloaded (docs/decisions/0030)
         $this->app->make(Dispatcher::class)->listen(PipelineCompleted::class, [ImportedOriginal::class, 'handle']);
+
+        // A file stored inside a transaction is deleted if it rolls back (#182)
+        $this->app->make(Dispatcher::class)->listen(TransactionCommitted::class, fn (TransactionCommitted $event) => $this->app->make(TransactionFiles::class)->committed($event));
+        $this->app->make(Dispatcher::class)->listen(TransactionRolledBack::class, fn (TransactionRolledBack $event) => $this->app->make(TransactionFiles::class)->rolledBack($event));
 
         // Registered by the application, inside its own middleware: Route::mediathequeDashboard()
         Router::macro('mediathequeDashboard', function (string $prefix = 'mediatheque') {

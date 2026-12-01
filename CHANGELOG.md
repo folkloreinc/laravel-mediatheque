@@ -19,6 +19,8 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 - `mediatheque:upgrade --references` refuses a column that a model of `app/Models` casts with `laravel-json-data`'s `JsonDataCast`, unless `--accept-json-data-columns` is passed, and, when `laravel-json-data` is installed, points to `json-data:rewrite-references` for the others. The upgrade guide sends projects on `laravel-folklore` and `laravel-json-data` to their own tools, which keep the `medias://` references their front ends read, instead of rewriting them with `--references` (#189).
 
+- A file ingested with `ingest()` or `replaceOriginal()` inside the application's own transaction is deleted when that transaction rolls back, even after the package's transaction committed, instead of staying on the disk with no row. An application that deleted the original itself after a rollback no longer needs to (#182).
+
 ## [2.0.0-alpha.19] - 2026-11-26
 
 Rewrite the references to media by id stored in an application's JSON columns with `mediatheque:upgrade --references` (#176).

@@ -63,6 +63,7 @@ class OriginalReplacer
         private readonly ExceptionHandler $exceptions,
         private readonly Events $events,
         private readonly Jobs $jobs,
+        private readonly TransactionFiles $transactionFiles,
     ) {}
 
     /**
@@ -105,14 +106,34 @@ class OriginalReplacer
             return $this->rename($media, $options);
         }
 
+        // The path is the same for the same file, so it can be one a row
+        // still records: a file that was already there is never deleted here
+        $existed = $this->filesystems->disk($disk)->exists($path);
         $this->ingestor->write($file, $disk, $path, $media->visibility());
 
         try {
-            $replaced = $this->database->connection($media->getConnectionName())->transaction(
-                fn () => $this->swap($media, $file, $options, $disk, $path, $checksum),
-            );
+            $connection = $this->database->connection($media->getConnectionName());
+            $replaced = $connection->transaction(function () use ($connection, $media, $file, $options, $disk, $path, $checksum, $existed) {
+                $replaced = $this->swap($media, $file, $options, $disk, $path, $checksum);
+                // Once the file is recorded, an application's transaction that
+                // encloses the replacement can still roll it back: the file
+                // goes with it, unless a row records it after the rollback.
+                // Not when another call recorded the same file.
+                if ($replaced !== null && ! $existed) {
+                    $this->transactionFiles->deleteOnRollBack(
+                        $connection,
+                        $this->filesystems->disk($disk),
+                        $path,
+                        fn () => Models::file()::query()->where('source', $disk)->where('path', $path)->exists(),
+                    );
+                }
+
+                return $replaced;
+            });
         } catch (Throwable $exception) {
-            $this->filesystems->disk($disk)->delete($path);
+            if (! $existed) {
+                $this->filesystems->disk($disk)->delete($path);
+            }
 
             throw $exception;
         }
