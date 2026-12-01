@@ -20,8 +20,9 @@ use Folklore\Mediatheque\Ingest\Source;
  * 5. Queue the probe; the pipeline follows `MediaProbed`.
  *
  * A rejected file leaves neither a stored file nor a row behind. A URL
- * source is checked by the SSRF guard, then downloaded in a queued job: the
- * media is returned `pending`, and gets its original when the download ends.
+ * source is checked by the SSRF guard, then downloaded before the media is
+ * created (docs/decisions/0032): an application that doesn't want to wait
+ * for it ingests the URL in a job of its own.
  */
 interface Ingestor
 {

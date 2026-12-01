@@ -25,7 +25,6 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
-use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\Test;
@@ -330,14 +329,6 @@ class MediaIngestorTest extends DatabaseTestCase
         $this->useMemoryDisk('uploads');
 
         $this->assertRejected(RejectionReason::Unreadable, fn () => Mediatheque::ingest(Source::disk('uploads', 'missing')));
-    }
-
-    #[Test]
-    public function url_imports_wait_for_the_ssrf_guard(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-
-        Mediatheque::ingest(Source::url('https://example.com/video.mp4'));
     }
 
     #[Test]

@@ -6,6 +6,14 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 ## [Unreleased]
 
+### Added
+
+- `ingest()` accepts `Source::url()`: the file is downloaded before the media is created, behind an SSRF guard configured in `mediatheque.ingest.urls`. `https` only by default, no credentials or custom port, an optional list of hosts and their subdomains (`hosts`, or `Source::url($url, hosts: [...])` for one call), public IPv4 and IPv6 addresses only, checked after resolving the host and pinned for the connection, each redirect checked again (`redirects`, 3 by default), the download stopped once it is larger than the largest `max_size` of the types, and a `timeout`. A refused URL is rejected with `forbidden_url` ([decisions/0032](docs/decisions/0032-url-imports-and-the-ssrf-guard.md), #91).
+
+### Changed
+
+- URL imports need the curl extension, and run inside `ingest()` rather than in a queued job, as [decisions/0006](docs/decisions/0006-ingest-and-uploads.md) planned: ingest a URL in a job of your own for large files (#91).
+
 ## [2.0.0-alpha.19] - 2026-11-26
 
 Rewrite the references to media by id stored in an application's JSON columns with `mediatheque:upgrade --references` (#176).

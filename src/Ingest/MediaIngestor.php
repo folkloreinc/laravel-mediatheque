@@ -14,6 +14,7 @@ use Folklore\Mediatheque\Enums\Visibility;
 use Folklore\Mediatheque\Events\IngestRejected;
 use Folklore\Mediatheque\Events\MediaCreated;
 use Folklore\Mediatheque\Exceptions\FileRejected;
+use Folklore\Mediatheque\Ingest\Url\UrlDownloader;
 use Folklore\Mediatheque\Jobs\ProbeMedia;
 use Folklore\Mediatheque\Metadata\MetadataKey;
 use Folklore\Mediatheque\Support\LocalFiles;
@@ -68,6 +69,7 @@ class MediaIngestor implements Ingestor
         private readonly ConnectionResolverInterface $database,
         private readonly Events $events,
         private readonly Jobs $jobs,
+        private readonly UrlDownloader $urls,
     ) {}
 
     public function ingest(Source $source, IngestOptions $options = new IngestOptions): Media
@@ -94,9 +96,6 @@ class MediaIngestor implements Ingestor
      */
     public function accept(Source $source, Closure $then): mixed
     {
-        if ($source->kind === SourceKind::Url) {
-            throw new InvalidArgumentException('Ingest from a URL comes with the SSRF guard, in a later alpha. Download the file, then ingest it.');
-        }
         if ($source->kind === SourceKind::Embed) {
             throw new InvalidArgumentException('An embed has no file to read: ingest it as a media of its own.');
         }
@@ -227,6 +226,19 @@ class MediaIngestor implements Ingestor
                 return [$path, ContentType::sniff($path), $disk->size($file)];
 
             case SourceKind::Url:
+                // Downloaded behind the SSRF guard, up to the largest size of
+                // the types; the type's own size is checked once it is known
+                $path = $this->files->temporaryPath();
+                $temporary[] = $path;
+                $size = $this->urls->download(
+                    (string) $source->url,
+                    $this->config->urlPolicy()->withHosts($source->hosts),
+                    $this->config->largestMaxSize(),
+                    $path,
+                );
+
+                return [$path, ContentType::sniff($path), $size];
+
             case SourceKind::Embed:
                 throw $unreadable();
         }
