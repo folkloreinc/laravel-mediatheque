@@ -181,6 +181,19 @@ trait RunActionsContractTests
     }
 
     #[Test]
+    public function probe_again_twice_probes_once(): void
+    {
+        $media = $this->videoWhoseProbeFailed();
+        $other = $this->freshMedia($media);
+        $this->assertSame(MediaStatus::Failed, $other->status());
+
+        $this->probesSucceed();
+
+        $this->assertTrue($this->mediatheque()->probeAgain($media));
+        $this->assertFalse($this->mediatheque()->probeAgain($other), 'Another request, with the media as it was, finds it probed again.');
+    }
+
+    #[Test]
     public function probe_again_leaves_a_media_that_was_probed_alone(): void
     {
         $ready = $this->probedVideo();

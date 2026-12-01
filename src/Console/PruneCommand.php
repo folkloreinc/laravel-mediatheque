@@ -2,10 +2,13 @@
 
 namespace Folklore\Mediatheque\Console;
 
+use Folklore\Mediatheque\Contracts\Models\PipelineRun;
 use Folklore\Mediatheque\Enums\PipelineStatus;
+use Folklore\Mediatheque\Jobs\DeleteRunFiles;
 use Folklore\Mediatheque\Support\MediathequeConfig;
 use Folklore\Mediatheque\Support\Models;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
@@ -103,6 +106,10 @@ class PruneCommand extends Command
                     ->update(['pipeline_job_id' => null]);
                 Models::pipelineJob()::query()->whereIn('pipeline_id', $old)->delete();
                 $model->newQueryWithoutScopes()->whereKey($old)->delete();
+                // What the runs wrote without recording it (#183)
+                foreach (DeleteRunFiles::forRuns($runs->filter(fn (PipelineRun $run) => in_array($run->getKey(), $old, true))->all()) as $job) {
+                    app(Dispatcher::class)->dispatch($job->afterCommit());
+                }
             }
         });
 

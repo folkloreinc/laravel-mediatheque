@@ -184,7 +184,7 @@ A type has a name, mime patterns, a default pipeline, the metadata it expects, a
 4. a file that matches no type is rejected, instead of becoming a `document`;
 5. mimes whose files a server could execute or a browser render as an active document (HTML, XML, scripts, executables) are never stored, even when a custom type's patterns accept them.
 
-`Mediatheque::type('unknown')` throws. Custom types register in the config or with `Mediatheque::extendType()`.
+`Mediatheque::type('unknown')` throws. An application adds its own types in the config ([Extension](#extension)).
 
 New in 2.0: the `captions` type (WebVTT and SRT, stored as VTT), with a `locale` and an optional `derived_from` pointing to the media it captions.
 
@@ -217,7 +217,7 @@ Ingest steps:
 4. Store the original, create the media (`pending`) and dispatch `MediaCreated`.
 5. Queue the probe, then the type's pipeline.
 
-Ingest runs in a transaction: a failure leaves neither a stored file nor a row behind.
+Ingest runs in a transaction: a failure leaves neither a stored file nor a row behind. When the application's own transaction encloses `ingest()` or `replaceOriginal()`, the package's is a savepoint: if the application's rolls back, even after the package's committed, the stored file is deleted with the rows (`TransactionFiles`, which follows the connection's transaction events: Laravel 12's `afterRollBack()` drops the callbacks of a nested transaction that committed). The events and the probe wait for the application's transaction to commit.
 
 ### Files uploaded directly to storage
 
@@ -240,7 +240,7 @@ interface Prober
 }
 ```
 
-Every probe is recorded as a run of the `probe` pipeline (one rendition, operation `probe`, no files) and completes through the recorder, like any run, so its duration, attempts and error are recorded ([decisions/0017](decisions/0017-monitoring-dashboard.md)). A prober that answers at once completes it in the probe job; a pending one records its external id, and its driver completes it. A retried probe job reuses its run. The media stays `pending` until then. `MediaProbed` is dispatched when the results are stored, and the pipeline starts then, never before: the one ingest chose (`pipeline:`), or the type's. A failed probe fails the media.
+Every probe is recorded as a run of the `probe` pipeline (one rendition, operation `probe`, no files) and completes through the recorder, like any run, so its duration, attempts and error are recorded ([decisions/0017](decisions/0017-monitoring-dashboard.md)). A prober that answers at once completes it in the probe job; a pending one records its external id, and its driver completes it. A retried probe job reuses its run: the run is looked for and created under a lock on the media's row, and saved with its job in one transaction, so two jobs for the same media share one run. The media stays `pending` until then, and leaves it in one conditional update, so only the first outcome stores its results and starts the pipeline. `MediaProbed` is dispatched when the results are stored, and the pipeline starts then, never before: the one ingest chose (`pipeline:`), or the type's. A failed probe fails the media.
 
 Probe results fill the media's `metadata`, with the [canonical keys](#metadata-keys), and the original's `width`, `height`, `duration` and `bitrate`.
 
@@ -293,7 +293,7 @@ A pipeline's renditions are written to its `source`, the original's source by de
 
 - `from`: another rendition it reads from;
 - `when`: `kind` (the probe's kinds: `image`, `video`, `audio`, `document`, `font`, `other`, never a mediatheque type), `mime`, `min_duration`, `max_duration`. A rendition whose condition doesn't match is `skipped`;
-- `keep: false`: an intermediate output, recorded as `completed` with no file. Renditions of the same run read it;
+- `keep: false`: an intermediate output, recorded as `completed` with no file. Renditions of the same run read it. It stays under the run's prefix until the run is pruned or its media is force-deleted;
 - `queue`: the queue of the `ffmpeg` driver's job. Remote drivers ignore it.
 
 The rules are in [decisions/0011](decisions/0011-renditions-on-remote-transcoders.md); the config reader and `mediatheque:doctor` refuse a `when.kind` outside the list.
@@ -319,7 +319,7 @@ Applications, commands and the monitoring dashboard act on runs through the same
 Mediatheque::retry($run);         // a new run of its failed and canceled renditions, forced; null if there is nothing to retry
 Mediatheque::cancel($run);        // through the transcoder's cancel capability; false if it can't
 Mediatheque::refresh($run);       // through the transcoder's refresh capability; false if it can't
-Mediatheque::probeAgain($media);  // a media whose probe failed goes back to pending; false for any other
+Mediatheque::probeAgain($media);  // a media whose probe failed goes back to pending; false for any other, and for a second call
 ```
 
 `retry()` returns null for a run that hasn't ended, and while the media has a run of the same pipeline in progress, so retrying twice doesn't create two runs. A probe that runs in the application's queue is canceled through the recorder; one pending with its driver isn't.
@@ -591,7 +591,10 @@ The fake stores files on fake disks, returns probe fixtures, and completes rendi
 - **Global scopes.** Package workers load models through the morph map and without global scopes, so a tenant scope that depends on the current request does not hide media from queued jobs.
 - **Path formatter.** Receives the media and the file: `{media.uid}`, `{media.tenant_id}` (a column's raw value, or the model's accessor when no column has that name, such as `{media.tenant_uid}`), `{type}`, `{handle}`, `{index}` (`-2` in a group, empty otherwise), `{extension}`, `{date(Y/m)}`. It builds originals with `file_path_format`, and each run's prefix with `run_path_format` (the media's placeholders and `{run}`). Every driver writes a run's files under its prefix: remote transcoders with their own file names, the `ffmpeg` driver with the last segment of `file_path_format`. A placeholder that names a missing attribute, or a value that would leave its directory, throws. Paths are recorded, so consumers never rebuild them.
 - **Operations of the `ffmpeg` driver.** An application's operation implements `Transcoders\Ffmpeg\Operation` (and `ChecksRequirements` to check its options before its input is copied), and registers under a name of its own in `transcoders.ffmpeg.operations`: `'app.bumper' => Bumper::class`. A name can't replace a built-in operation. Other drivers don't run them ([decisions/0027](decisions/0027-custom-operations-and-run-options.md)).
-- **Types, renditions, transcoders, probers, URL signers and sources** register through the config or `Mediatheque::extend*()`.
+- **Types and pipelines.** An application adds its own in the config, under `types` and `pipelines`, and removes a default one with `false`: `'paper' => ['mimes' => ['application/pdf'], 'pipeline' => 'document']`. A pipeline's renditions run the operations of its transcoder.
+- **Transcoders.** A driver implements `Contracts\Transcoder` and registers under a name with `TranscoderManager::extend()`, from a service provider: `app(TranscoderManager::class)->extend('cloud', fn (Container $app) => $app->make(CloudTranscoder::class))`. A pipeline names it in its `transcoder` key. `laravel-eclair` registers `eclair` this way.
+- **Probers and URLs.** The `Prober` and `UrlGenerator` contracts are bound in the container: an application binds its own implementation in a service provider, and the package resolves it everywhere.
+- **Planned.** URL signers for CDNs that sign their own URLs ([#129](https://github.com/folkloreinc/laravel-mediatheque/issues/129)), and `Mediatheque::extend*()` methods: which ones 2.0 has is decided before the release candidate ([roadmap](roadmap.md#parity-with-1x)). Disks are Laravel's: a source is a disk of `config/filesystems.php`.
 
 ## Commands
 
@@ -644,7 +647,7 @@ Route::middleware(['web', 'auth'])->group(function () {
 
 ## Deletion and replacement
 
-- Deleting a media soft-deletes it. Its files stay until `mediatheque:prune` force-deletes it after `prune.after_days` ([#121](https://github.com/folkloreinc/laravel-mediatheque/issues/121)). Force deletion removes its rows, files, pipeline runs and their renditions, and pivot rows, then deletes its stored files, the original and the renditions, in a queued job (`DeleteStoredFiles`) once committed.
+- Deleting a media soft-deletes it. Its files stay until `mediatheque:prune` force-deletes it after `prune.after_days` ([#121](https://github.com/folkloreinc/laravel-mediatheque/issues/121)). Force deletion removes its rows, files, pipeline runs and their renditions, and pivot rows, then deletes its stored files, the original and the renditions, in a queued job (`DeleteStoredFiles`) once committed. Another job (`DeleteRunFiles`) then deletes what no file row records under the prefixes of its runs: intermediate outputs, and the outputs of a rendition that failed or was canceled while it stored them. Pruning a run does the same for its prefix. The prefixes of runs converted from 1.x, which other files share, are left alone.
 - The application schedules the command:
 
 ```php
@@ -717,10 +720,11 @@ stubs/                                The provider of the dashboard's gates
 
 ## Dependencies
 
-- Required: `illuminate/*` components the code uses (declared), `symfony/mime`, `symfony/process`, an SVG sanitizer.
+- Required: the `illuminate/*` components the code uses, `guzzlehttp/guzzle` (the HTTP client's options and exceptions), `guzzlehttp/psr7`, `league/flysystem` and `league/flysystem-local`, `nesbot/carbon`, `symfony/console`, `symfony/http-foundation`, `symfony/mime`, `symfony/process`, `symfony/uid`, an SVG sanitizer, and the extensions `ctype`, `dom`, `fileinfo` (content types are sniffed from the bytes), `filter`, `libxml`, `mbstring`, `simplexml` and `tokenizer`.
 - The ffmpeg driver builds its commands with `symfony/process`, without `php-ffmpeg` or `php-ffmpeg-video-streaming`.
-- Suggested: `ext-imagick`, `aws/aws-sdk-php` (MediaConvert), `league/flysystem-aws-s3-v3` (S3 disks), `folklore/laravel-eclair`, `folklore/laravel-image`.
-- Removed: Guzzle, `ramsey/uuid`, `contao/imagine-svg`.
+- Suggested: `ext-curl` (URL imports), `ext-imagick`, `ext-gd` and `ext-exif` (images without Imagick), `aws/aws-sdk-php` (MediaConvert), `league/flysystem-aws-s3-v3` (S3 disks), `folklore/laravel-eclair`, `folklore/laravel-image`.
+- Removed: `ramsey/uuid`, `contao/imagine-svg`.
+- CI checks with `composer-require-checker` that every class, function and constant the code uses comes from a required package or extension; the optional ones are listed in `composer-require-checker.json`.
 
 ## Supported versions
 

@@ -11,6 +11,7 @@ use Folklore\Mediatheque\Http\Resources\MediaResource;
 use Folklore\Mediatheque\Ingest\Source;
 use Folklore\Mediatheque\Ingest\Url\HostResolver;
 use Folklore\Mediatheque\Models\Media;
+use Folklore\Mediatheque\Models\PipelineRun;
 use Folklore\Mediatheque\Pipelines\Rendition;
 use Folklore\Mediatheque\Support\LocalFiles;
 use Folklore\Mediatheque\Tests\DatabaseTestCase;
@@ -139,6 +140,27 @@ class EmbedPosterTest extends DatabaseTestCase
 
         $json = (new MediaResource($media))->toArray(new Request);
         $this->assertSame($poster->url(), $json['thumbnail_url'], 'Its own poster, no more the provider\'s thumbnail.');
+    }
+
+    #[Test]
+    public function force_deleting_an_embed_leaves_nothing_under_its_run_s_prefix(): void
+    {
+        $this->requiresImagick();
+        Http::fake([
+            'www.youtube.com/oembed*' => Http::response(self::answer('youtube-oembed')),
+            self::THUMBNAIL => Http::response($this->jpeg(), 200, ['Content-Type' => 'image/jpeg']),
+        ]);
+
+        $ingested = Mediatheque::ingest(Source::embed('https://youtu.be/aqz-KE-bpKQ'));
+        $media = Media::query()->where('uid', $ingested->uid())->firstOrFail();
+        $run = PipelineRun::query()->where('name', 'embed')->sole();
+        $stored = Storage::disk('public')->allFiles($run->pathPrefix());
+        $this->assertCount(2, $stored, 'The poster, and the thumbnail it was made from, which is not kept.');
+        $this->assertSame([(string) $media->file('poster')?->path()], array_values(array_filter($stored, fn (string $path) => $path === $media->file('poster')?->path())));
+
+        $media->forceDelete();
+
+        $this->assertSame([], Storage::disk('public')->allFiles($run->pathPrefix()));
     }
 
     #[Test]
