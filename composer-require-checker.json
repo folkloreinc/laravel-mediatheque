@@ -1,6 +1,7 @@
 {
     "symbol-whitelist": [
         "app",
+        "app_path",
         "base_path",
         "config",
         "storage_path",
