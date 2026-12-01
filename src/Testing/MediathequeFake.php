@@ -34,6 +34,7 @@ use Folklore\Mediatheque\Exceptions\FileRejected;
 use Folklore\Mediatheque\Ingest\IngestOptions;
 use Folklore\Mediatheque\Ingest\Source;
 use Folklore\Mediatheque\Ingest\SourceKind;
+use Folklore\Mediatheque\Ingest\Url\UrlGuard;
 use Folklore\Mediatheque\Metadata\MetadataKey;
 use Folklore\Mediatheque\Pipelines\PipelineDefinition;
 use Folklore\Mediatheque\Pipelines\Rendition;
@@ -902,7 +903,11 @@ class MediathequeFake implements Fake, Mediatheque
             case SourceKind::Embed:
                 throw $unreadable();
             case SourceKind::Url:
-                // The fake downloads nothing: the mime comes from the URL's extension.
+                // The fake downloads nothing, and resolves no host name: it
+                // applies the guard's other rules (scheme, credentials, port,
+                // host form, the hosts' list, IP addresses), and the mime
+                // comes from the URL's extension
+                UrlGuard::checkWithoutResolving((string) $source->url, (new MediathequeConfig($this->config))->urlPolicy()->withHosts($source->hosts));
                 $local = $this->temporaryFile();
                 file_put_contents($local, 'placeholder');
                 $extension = pathinfo((string) parse_url((string) $source->url, PHP_URL_PATH), PATHINFO_EXTENSION);

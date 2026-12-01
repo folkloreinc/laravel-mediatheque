@@ -227,14 +227,16 @@ class MediaIngestor implements Ingestor
                 return [$path, ContentType::sniff($path), $disk->size($file)];
 
             case SourceKind::Url:
-                // Downloaded behind the SSRF guard, up to the largest size of
-                // the types; the type's own size is checked once it is known
+                // Downloaded behind the SSRF guard, up to the smaller of the
+                // URL limit and the largest size of the types; the type's own
+                // size is checked once it is known
                 $path = $this->files->temporaryPath();
                 $temporary[] = $path;
+                $policy = $this->config->urlPolicy()->withHosts($source->hosts);
                 $size = $this->urls->download(
                     (string) $source->url,
-                    $this->config->urlPolicy()->withHosts($source->hosts),
-                    $this->config->largestMaxSize(),
+                    $policy,
+                    $policy->limit($this->config->largestMaxSize()),
                     $path,
                 );
 

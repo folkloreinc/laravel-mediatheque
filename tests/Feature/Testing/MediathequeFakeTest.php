@@ -26,6 +26,7 @@ use Folklore\Mediatheque\Exceptions\FileRejected;
 use Folklore\Mediatheque\Facades\Mediatheque;
 use Folklore\Mediatheque\Ingest\IngestOptions;
 use Folklore\Mediatheque\Ingest\Source;
+use Folklore\Mediatheque\Ingest\Url\HostResolver;
 use Folklore\Mediatheque\Support\Uid;
 use Folklore\Mediatheque\Testing\FakeProber;
 use Folklore\Mediatheque\Testing\MediathequeFake;
@@ -35,6 +36,7 @@ use Folklore\Mediatheque\Tests\Contracts\ReplacesOriginalsContractTests;
 use Folklore\Mediatheque\Tests\Contracts\ResolvesReferencesContractTests;
 use Folklore\Mediatheque\Tests\Contracts\RunActionsContractTests;
 use Folklore\Mediatheque\Tests\Contracts\RunOptionsContractTests;
+use Folklore\Mediatheque\Tests\Support\FakeHostResolver;
 use Folklore\Mediatheque\Tests\TestCase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
@@ -250,6 +252,45 @@ class MediathequeFakeTest extends TestCase
 
         Mediatheque::assertNothingIngested();
         Event::assertDispatched(IngestRejected::class, fn (IngestRejected $event) => $event->reason === RejectionReason::UnknownType && $event->filename === 'archive.zip');
+    }
+
+    #[Test]
+    public function the_fake_applies_the_url_rules_without_downloading(): void
+    {
+        Event::fake([IngestRejected::class]);
+        $resolver = new FakeHostResolver;
+        $this->app?->instance(HostResolver::class, $resolver);
+        Mediatheque::fake();
+
+        $this->assertSame('image', Mediatheque::ingest(Source::url('https://cdn.example.com/poster.jpg'))->type());
+
+        foreach ([
+            'http://cdn.example.com/clip.mp4',
+            'https://user:secret@cdn.example.com/clip.mp4',
+            'https://cdn.example.com:8443/clip.mp4',
+            'https://127.0.0.1/clip.mp4',
+            'https://[::ffff:169.254.169.254]/clip.mp4',
+            'https://2130706433/clip.mp4',
+        ] as $url) {
+            try {
+                Mediatheque::ingest(Source::url($url));
+                $this->fail(sprintf('"%s" was not rejected.', $url));
+            } catch (FileRejected $exception) {
+                $this->assertSame(RejectionReason::ForbiddenUrl, $exception->reason, $url);
+            }
+        }
+
+        try {
+            Mediatheque::ingest(Source::url('https://other.example.org/clip.mp4', hosts: ['cdn.example.com']));
+            $this->fail('A host off the list was not rejected.');
+        } catch (FileRejected $exception) {
+            $this->assertSame(RejectionReason::ForbiddenUrl, $exception->reason);
+        }
+
+        // Host names are not resolved: the fake doesn't touch DNS
+        $this->assertSame([], $resolver->resolved);
+        Mediatheque::assertIngested(fn (Media $media) => true);
+        Event::assertDispatchedTimes(IngestRejected::class, 7);
     }
 
     #[Test]

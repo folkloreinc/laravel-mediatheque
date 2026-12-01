@@ -167,6 +167,7 @@ final class MediathequeConfig
             redirects: $redirects,
             timeout: $this->positiveInt('ingest.urls.timeout', 120),
             connectTimeout: $this->positiveInt('ingest.urls.connect_timeout', 10),
+            maxSize: self::size('ingest.urls.max_size', $this->config->get('mediatheque.ingest.urls.max_size', UrlPolicy::MAX_SIZE)),
         );
     }
 

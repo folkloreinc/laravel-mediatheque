@@ -12,6 +12,10 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 ### Changed
 
+- URL downloads connect only to the address the guard checked, whatever handler, options or middleware the application gave Laravel's HTTP client: the request goes to curl with the address pinned, without the application's proxy or curl options, and a `handler` in the client's options makes the download throw. Each redirect is checked and pinned the same way.
+- URL downloads stop as soon as the body passes the limit, even without a `Content-Length`, and the limit is the smaller of the new `ingest.urls.max_size` (1 GB by default; null to only apply the types' limits) and the largest `max_size` of the types. A file between 1 GB and the types' limit is now rejected with `too_large` unless `ingest.urls.max_size` is raised.
+- `embed.thumbnail` downloads the provider's thumbnail through the same downloader and guard: a thumbnail host that resolves to a non-public address fails with `provider_failed`.
+- `Mediatheque::fake()` applies the URL rules that need no DNS to `Source::url()` (scheme, credentials, port, host form, the list of hosts, IP addresses) and rejects the others with `forbidden_url`, as the package does. It still resolves no host name.
 - URL imports need the curl extension, and run inside `ingest()` rather than in a queued job, as [decisions/0006](docs/decisions/0006-ingest-and-uploads.md) planned: ingest a URL in a job of your own for large files (#91).
 - `composer.json` requires what the code uses directly and only had through other packages: `guzzlehttp/guzzle`, `illuminate/collections`, `illuminate/pagination`, `league/flysystem`, `league/flysystem-local`, `nesbot/carbon`, `symfony/console`, `symfony/http-foundation`, and the extensions `ctype`, `dom`, `fileinfo`, `filter`, `libxml`, `mbstring`, `simplexml` and `tokenizer`. It suggests `ext-gd` and `ext-exif`, which read images when Imagick is not installed. CI checks that nothing the code uses is left undeclared (#185).
 

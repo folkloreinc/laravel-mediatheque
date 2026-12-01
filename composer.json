@@ -35,6 +35,7 @@
         "ext-simplexml": "*",
         "ext-tokenizer": "*",
         "guzzlehttp/guzzle": "^7.8.2|^8.0",
+        "guzzlehttp/promises": "^2.0.3",
         "guzzlehttp/psr7": "^2.6",
         "illuminate/auth": "^12.0|^13.0",
         "illuminate/bus": "^12.0|^13.0",
