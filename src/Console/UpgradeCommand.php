@@ -7,6 +7,7 @@ use Folklore\Mediatheque\Compat\LegacyConfig;
 use Folklore\Mediatheque\Support\MediathequeConfig;
 use Folklore\Mediatheque\Upgrade\Converter;
 use Folklore\Mediatheque\Upgrade\Inspector;
+use Folklore\Mediatheque\Upgrade\JsonDataColumns;
 use Folklore\Mediatheque\Upgrade\LegacyConfigFile;
 use Folklore\Mediatheque\Upgrade\LegacyTables;
 use Folklore\Mediatheque\Upgrade\ReferenceRewriter;
@@ -44,6 +45,7 @@ class UpgradeCommand extends Command
                             {--references=* : A JSON column (table.column) whose references to media by id (media://12) are rewritten to their uid}
                             {--reference-key=* : The schemes of those references (default: media and medias)}
                             {--accept-unknown-morphs : Convert although metadata of morph types neither media nor files would not be copied}
+                            {--accept-json-data-columns : Rewrite --references in columns that a model casts with laravel-json-data\'s JsonDataCast}
                             {--force : Run without asking for confirmation}';
 
     protected $description = 'Convert the mediatheque 1.x data to 2.0';
@@ -136,7 +138,45 @@ class UpgradeCommand extends Command
             $columns[] = $column;
         }
 
-        return [$rewriter, $columns];
+        return $this->withoutJsonDataColumns($columns) ? [$rewriter, $columns] : null;
+    }
+
+    /**
+     * Whether `--references` leaves alone the columns that `laravel-json-data`
+     * manages, whose references `json-data:rewrite-references` rewrites by the
+     * models' declarations and the key the front ends read (#189).
+     *
+     * @param  list<array{0: string, 1: string}>  $columns
+     */
+    private function withoutJsonDataColumns(array $columns): bool
+    {
+        if ($columns === [] || ! JsonDataColumns::installed()) {
+            return true;
+        }
+
+        $managed = JsonDataColumns::in(app_path('Models'));
+        $found = [];
+        foreach ($columns as [$table, $column]) {
+            if (isset($managed[$table.'.'.$column])) {
+                $found[] = sprintf('%s.%s (%s)', $table, $column, $managed[$table.'.'.$column]);
+            }
+        }
+
+        if ($found === []) {
+            $this->components->warn('laravel-json-data is installed: rewrite the references of the columns that its JsonDataCast casts with `json-data:rewrite-references` (and `folklore:upgrade` on laravel-folklore), not --references. No model of app/Models casts '.implode(', ', array_map(fn (array $column) => $column[0].'.'.$column[1], $columns)).' with it.');
+
+            return true;
+        }
+
+        if ($this->option('accept-json-data-columns')) {
+            $this->components->warn('These columns are cast with laravel-json-data\'s JsonDataCast, and rewritten anyway: '.implode(', ', $found).'.');
+
+            return true;
+        }
+
+        $this->components->error('These columns are cast with laravel-json-data\'s JsonDataCast: '.implode(', ', $found).'. Rewrite their references with `json-data:rewrite-references`, which follows the models\' declarations (on laravel-folklore, `folklore:upgrade` first), or pass --accept-json-data-columns to rewrite every reference by id in them, at any path.');
+
+        return false;
     }
 
     /**

@@ -83,6 +83,14 @@ class UpgradeFromV1Test extends TestCase
         return $data;
     }
 
+    private function articleData(): string
+    {
+        $data = DB::table('articles')->value('data');
+        $this->assertIsString($data);
+
+        return $data;
+    }
+
     private function uid(int $media): string
     {
         $uid = DB::table($this->table('medias'))->where('id', $media)->value('uid');
@@ -463,6 +471,45 @@ class UpgradeFromV1Test extends TestCase
 
         $this->assertSame(1, Artisan::call('mediatheque:upgrade', ['--cleanup' => true, '--references' => ['pages.data']]));
         $this->assertStringContainsString('--references runs with --check or the conversion.', Artisan::output());
+    }
+
+    #[Test]
+    public function the_references_leave_the_columns_that_laravel_json_data_manages(): void
+    {
+        $this->create1xDatabase();
+        $this->migrate();
+        DB::table('pages')->where('id', 1)->update(['data' => '{"image":"medias://1"}']);
+        DB::table('articles')->insert(['id' => 1, 'data' => '{"image":"medias://1"}']);
+
+        // As laravel-json-data and an application's app/Models would have them
+        require_once self::fixturePath('json-data/JsonDataCast.php');
+        require_once self::fixturePath('json-data/app/Models/Page.php');
+        require_once self::fixturePath('json-data/app/Models/Article.php');
+        require_once self::fixturePath('json-data/app/Models/Report.php');
+        $appPath = app_path();
+        $this->app?->useAppPath(self::fixturePath('json-data/app'));
+
+        try {
+            $this->assertSame(1, Artisan::call('mediatheque:upgrade', ['--check' => true, '--references' => ['pages.data']]));
+            $this->assertStringContainsString("cast with laravel-json-data's JsonDataCast: pages.data (App\Models\Page)", Artisan::output());
+            $this->assertSame(1, Artisan::call('mediatheque:upgrade', ['--force' => true, '--references' => ['articles.data', 'pages.data']]));
+            $this->assertEquals((object) ['image' => 'medias://1'], json_decode($this->pageData(1)));
+            $this->assertEquals((object) ['image' => 'medias://1'], json_decode($this->articleData()));
+
+            // A column that no model casts with JsonDataCast is rewritten, with a note
+            $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true, '--references' => ['articles.data']]));
+            $output = Artisan::output();
+            $this->assertStringContainsString('laravel-json-data is installed', $output);
+            $this->assertStringContainsString('json-data:rewrite-references', $output);
+            $this->assertEquals((object) ['image' => 'media://'.$this->uid(1)], json_decode($this->articleData()));
+
+            // Or one it manages, when asked to
+            $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true, '--references' => ['pages.data'], '--accept-json-data-columns' => true]));
+            $this->assertStringContainsString('rewritten anyway: pages.data (App\Models\Page)', Artisan::output());
+            $this->assertEquals((object) ['image' => 'media://'.$this->uid(1)], json_decode($this->pageData(1)));
+        } finally {
+            $this->app?->useAppPath($appPath);
+        }
     }
 
     #[Test]
