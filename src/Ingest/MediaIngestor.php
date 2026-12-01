@@ -70,6 +70,7 @@ class MediaIngestor implements Ingestor
         private readonly Events $events,
         private readonly Jobs $jobs,
         private readonly UrlDownloader $urls,
+        private readonly TransactionFiles $transactionFiles,
     ) {}
 
     public function ingest(Source $source, IngestOptions $options = new IngestOptions): Media
@@ -365,7 +366,13 @@ class MediaIngestor implements Ingestor
         $this->write($file, $disk, $path, $visibility);
 
         try {
-            $this->database->connection($media->getConnectionName())->transaction(function () use ($media, $source, $disk, $path, $mime, $size, $checksum) {
+            $connection = $this->database->connection($media->getConnectionName());
+            $connection->transaction(function () use ($connection, $filesystem, $media, $source, $disk, $path, $mime, $size, $checksum) {
+                // When an application's transaction encloses the ingest, it can
+                // still roll back the rows once this one commits: the file goes
+                // with them
+                $this->transactionFiles->deleteOnRollBack($connection, $filesystem, $path);
+
                 $media->save();
 
                 $original = Models::file()::query()->getModel()->newInstance();

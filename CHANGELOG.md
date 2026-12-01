@@ -13,8 +13,13 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 ### Changed
 
 - URL imports need the curl extension, and run inside `ingest()` rather than in a queued job, as [decisions/0006](docs/decisions/0006-ingest-and-uploads.md) planned: ingest a URL in a job of your own for large files (#91).
+- `composer.json` requires what the code uses directly and only had through other packages: `guzzlehttp/guzzle`, `illuminate/collections`, `illuminate/pagination`, `league/flysystem`, `league/flysystem-local`, `nesbot/carbon`, `symfony/console`, `symfony/http-foundation`, and the extensions `ctype`, `dom`, `fileinfo`, `filter`, `libxml`, `mbstring`, `simplexml` and `tokenizer`. It suggests `ext-gd` and `ext-exif`, which read images when Imagick is not installed. CI checks that nothing the code uses is left undeclared (#185).
 
 ### Fixed
+
+- `mediatheque:upgrade --references` refuses a column that a model of `app/Models` casts with `laravel-json-data`'s `JsonDataCast`, unless `--accept-json-data-columns` is passed, and, when `laravel-json-data` is installed, points to `json-data:rewrite-references` for the others. The upgrade guide sends projects on `laravel-folklore` and `laravel-json-data` to their own tools, which keep the `medias://` references their front ends read, instead of rewriting them with `--references` (#189).
+
+- A file ingested with `ingest()` or `replaceOriginal()` inside the application's own transaction is deleted when that transaction rolls back, even after the package's transaction committed, instead of staying on the disk with no row. An application that deleted the original itself after a rollback no longer needs to (#182).
 
 - Force-deleting a media and pruning runs delete the files the runs wrote under their prefix without recording them: the outputs of `keep: false` renditions, and the outputs a rendition wrote before it failed or was canceled (#183).
 

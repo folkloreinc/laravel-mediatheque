@@ -36,6 +36,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -409,6 +410,49 @@ class OriginalReplacerTest extends DatabaseTestCase
         Bus::assertDispatchedTimes(ProbeMedia::class, 2);
         Bus::assertDispatchedTimes(DeleteStoredFiles::class, 1);
         $this->assertSame([], glob(sys_get_temp_dir().'/mediatheque/*') ?: [], 'No temporary file is left.');
+    }
+
+    #[Test]
+    public function the_new_file_is_deleted_when_the_application_s_transaction_rolls_back(): void
+    {
+        $media = $this->video();
+        $files = File::query()->orderBy('id')->get()->toArray();
+        $stored = $this->storedFiles();
+
+        try {
+            DB::transaction(function () use ($media, $stored) {
+                Mediatheque::replaceOriginal($media, $this->upload('media/test.mp4', 'new cut.mp4', 'new cut'));
+                $this->assertCount(count($stored) + 1, $this->storedFiles());
+
+                throw new RuntimeException('The application changed its mind.');
+            });
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The application changed its mind.', $exception->getMessage());
+        }
+
+        $this->assertSame($stored, $this->storedFiles());
+        $this->assertSame($files, File::query()->orderBy('id')->get()->toArray());
+        Bus::assertNotDispatched(DeleteStoredFiles::class);
+    }
+
+    #[Test]
+    public function replacing_with_the_current_file_in_a_transaction_that_rolls_back_keeps_it(): void
+    {
+        $media = $this->video();
+        Mediatheque::replaceOriginal($media, $this->upload('media/test.mp4', 'new cut.mp4', 'new cut'));
+        $stored = $this->storedFiles();
+
+        try {
+            DB::transaction(function () use ($media) {
+                Mediatheque::replaceOriginal($media, $this->upload('media/test.mp4', 'new cut.mp4', 'new cut'));
+
+                throw new RuntimeException('The application changed its mind.');
+            });
+        } catch (RuntimeException) {
+        }
+
+        $this->assertSame($stored, $this->storedFiles());
+        $this->assertSame($media->original()?->path(), $media->fresh()?->original()?->path());
     }
 
     #[Test]
