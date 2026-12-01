@@ -47,6 +47,17 @@ class PublicAddressTest extends TestCase
         yield 'IPv6 multicast' => ['ff02::1'];
         yield 'IPv6 documentation' => ['2001:db8::1'];
         yield 'IPv4-mapped loopback' => ['::ffff:127.0.0.1'];
+        yield 'IPv4-mapped loopback in hexadecimal' => ['::ffff:7f00:1'];
+        yield 'IPv4-mapped loopback in full' => ['0:0:0:0:0:ffff:7f00:0001'];
+        yield 'IPv4-mapped private' => ['::ffff:10.0.0.1'];
+        yield 'IPv4-mapped metadata endpoint' => ['::ffff:169.254.169.254'];
+        yield 'IPv4-mapped metadata endpoint in hexadecimal' => ['::ffff:a9fe:a9fe'];
+        yield 'IPv4-mapped public' => ['::ffff:93.184.216.34'];
+        yield 'IPv6 metadata endpoint' => ['fd00:ec2::254'];
+        yield 'IPv6 link-local with a zone' => ['fe80::1%en0'];
+        yield 'IPv4 with leading zeros' => ['127.000.000.001'];
+        yield 'hexadecimal IPv4' => ['0x7f000001'];
+        yield 'decimal metadata endpoint' => ['2852039166'];
         yield 'IPv4-compatible loopback' => ['::127.0.0.1'];
         yield '6to4 of loopback' => ['2002:7f00:1::1'];
         yield 'Teredo' => ['2001:0:4136:e378:8000:63bf:3fff:fdd2'];

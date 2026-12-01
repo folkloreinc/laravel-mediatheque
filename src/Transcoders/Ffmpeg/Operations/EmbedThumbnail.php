@@ -4,7 +4,12 @@ namespace Folklore\Mediatheque\Transcoders\Ffmpeg\Operations;
 
 use finfo;
 use Folklore\Mediatheque\Embeds\EmbedProviders;
+use Folklore\Mediatheque\Enums\RejectionReason;
 use Folklore\Mediatheque\Enums\TranscoderErrorCode;
+use Folklore\Mediatheque\Exceptions\FileRejected;
+use Folklore\Mediatheque\Ingest\Url\UrlDownloader;
+use Folklore\Mediatheque\Ingest\Url\UrlPolicy;
+use Folklore\Mediatheque\Ingest\Url\UrlUnreadable;
 use Folklore\Mediatheque\Metadata\MetadataKey;
 use Folklore\Mediatheque\Pipelines\Rendition;
 use Folklore\Mediatheque\Support\MediathequeConfig;
@@ -13,9 +18,6 @@ use Folklore\Mediatheque\Transcoders\Ffmpeg\Operation;
 use Folklore\Mediatheque\Transcoders\Ffmpeg\OperationContext;
 use Folklore\Mediatheque\Transcoders\Ffmpeg\OperationFailed;
 use Folklore\Mediatheque\Transcoders\Ffmpeg\ReadsNoFile;
-use GuzzleHttp\Exception\TransferException;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\Factory as Http;
 use Imagick;
 use ImagickException;
 use RuntimeException;
@@ -26,7 +28,9 @@ use RuntimeException;
  * an `image.convert` with `from` makes its poster (docs/decisions/0031).
  *
  * - It downloads only from the provider's thumbnail domains, over https,
- *   without following redirects, up to 20 MB, within `embeds.timeout`.
+ *   without following redirects, up to 20 MB, within `embeds.timeout`,
+ *   through the downloader of URL imports and its guard: public addresses
+ *   only, and the connection pinned to the address checked.
  * - The file is typed by its content: a JPEG is kept as it is; a PNG, WebP
  *   or GIF is converted to JPEG with Imagick; anything else fails.
  * - An embed without a thumbnail fails with `provider_unavailable`, as
@@ -40,7 +44,7 @@ class EmbedThumbnail implements Operation, ReadsNoFile
     private const array CONVERTED = ['image/png', 'image/webp', 'image/gif'];
 
     public function __construct(
-        private readonly Http $http,
+        private readonly UrlDownloader $urls,
         private readonly MediathequeConfig $config,
     ) {}
 
@@ -61,7 +65,7 @@ class EmbedThumbnail implements Operation, ReadsNoFile
         }
 
         $download = $context->outputDirectory.'/download';
-        $this->download($url, $download);
+        $this->download($provider, $url, $download);
 
         $mime = (string) (new finfo(FILEINFO_MIME_TYPE))->file($download);
         $output = $context->outputDirectory.'/'.$context->rendition->name.'.jpg';
@@ -77,39 +81,30 @@ class EmbedThumbnail implements Operation, ReadsNoFile
         return [new LocalOutput($output, 'image/jpeg')];
     }
 
-    private function download(string $url, string $path): void
+    /**
+     * Download the thumbnail behind the guard of URL imports
+     * (docs/decisions/0032): public addresses only, pinned, on the
+     * provider's thumbnail domains, without redirects.
+     */
+    private function download(string $provider, string $url, string $path): void
     {
-        $tooLarge = false;
+        $timeout = $this->config->embedTimeout();
+        $policy = new UrlPolicy(
+            hosts: EmbedProviders::THUMBNAIL_DOMAINS[$provider] ?? [],
+            redirects: 0,
+            timeout: $timeout,
+            connectTimeout: $timeout,
+            maxSize: self::MAX_SIZE,
+        );
+
         try {
-            $response = $this->http
-                ->timeout($this->config->embedTimeout())
-                ->withOptions([
-                    'allow_redirects' => false,
-                    'sink' => $path,
-                    // Stops a download that announces or reaches more than the limit
-                    'progress' => function (int|float $total, int|float $downloaded) use (&$tooLarge) {
-                        if ($total > self::MAX_SIZE || $downloaded > self::MAX_SIZE) {
-                            $tooLarge = true;
-
-                            throw new RuntimeException('The thumbnail is too large.');
-                        }
-                    },
-                ])
-                ->get($url);
-        } catch (ConnectionException|TransferException|RuntimeException $exception) {
-            throw $tooLarge
-                ? OperationFailed::because(TranscoderErrorCode::LimitExceeded, 'The thumbnail is larger than '.self::MAX_SIZE.' bytes.')
-                : OperationFailed::because(TranscoderErrorCode::ProviderFailed, 'The thumbnail can\'t be downloaded: '.$exception->getMessage());
-        }
-
-        if (! $response->successful()) {
-            throw OperationFailed::because(
-                $response->status() === 404 || $response->status() === 410 ? TranscoderErrorCode::ProviderUnavailable : TranscoderErrorCode::ProviderFailed,
-                sprintf('The thumbnail answered %d.', $response->status()),
-            );
-        }
-        if (! is_file($path) || filesize($path) > self::MAX_SIZE) {
-            throw OperationFailed::because(TranscoderErrorCode::LimitExceeded, 'The thumbnail is larger than '.self::MAX_SIZE.' bytes.');
+            $this->urls->download($url, $policy, self::MAX_SIZE, $path);
+        } catch (FileRejected $exception) {
+            throw match (true) {
+                $exception->reason === RejectionReason::TooLarge => OperationFailed::because(TranscoderErrorCode::LimitExceeded, 'The thumbnail is larger than '.self::MAX_SIZE.' bytes.'),
+                $exception instanceof UrlUnreadable && in_array($exception->status, [404, 410], true) => OperationFailed::because(TranscoderErrorCode::ProviderUnavailable, sprintf('The thumbnail answered %d.', $exception->status)),
+                default => OperationFailed::because(TranscoderErrorCode::ProviderFailed, 'The thumbnail can\'t be downloaded: '.$exception->getMessage()),
+            };
         }
     }
 

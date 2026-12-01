@@ -9,14 +9,17 @@ use Folklore\Mediatheque\Enums\TranscoderErrorCode;
 use Folklore\Mediatheque\Facades\Mediatheque;
 use Folklore\Mediatheque\Http\Resources\MediaResource;
 use Folklore\Mediatheque\Ingest\Source;
+use Folklore\Mediatheque\Ingest\Url\HostResolver;
 use Folklore\Mediatheque\Models\Media;
 use Folklore\Mediatheque\Pipelines\Rendition;
 use Folklore\Mediatheque\Support\LocalFiles;
 use Folklore\Mediatheque\Tests\DatabaseTestCase;
+use Folklore\Mediatheque\Tests\Support\FakeHostResolver;
 use Folklore\Mediatheque\Transcoders\Ffmpeg\FfmpegTranscoder;
 use Folklore\Mediatheque\Transcoders\Ffmpeg\LocalOutput;
 use Folklore\Mediatheque\Transcoders\Ffmpeg\OperationContext;
 use Folklore\Mediatheque\Transcoders\Ffmpeg\OperationFailed;
+use Folklore\Mediatheque\Transcoders\Ffmpeg\Operations\EmbedThumbnail;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -37,12 +40,21 @@ class EmbedPosterTest extends DatabaseTestCase
     /** @var list<string> */
     private array $directories = [];
 
+    private FakeHostResolver $resolver;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         Storage::fake('public');
         Http::preventStrayRequests();
+
+        $this->resolver = new FakeHostResolver([
+            'i.ytimg.com' => ['142.250.80.54'],
+            'internal.ytimg.com' => ['10.0.0.7'],
+            'metadata.ytimg.com' => ['::ffff:169.254.169.254'],
+        ]);
+        app()->instance(HostResolver::class, $this->resolver);
     }
 
     protected function tearDown(): void
@@ -193,5 +205,34 @@ class EmbedPosterTest extends DatabaseTestCase
         $this->assertFalse(EmbedProviders::isThumbnail('youtube', 'https://i.ytimg.com:8443/a.jpg'));
         $this->assertFalse(EmbedProviders::isThumbnail('youtube', 'https://user@i.ytimg.com/a.jpg'));
         $this->assertFalse(EmbedProviders::isThumbnail('unknown', 'https://i.ytimg.com/a.jpg'));
+    }
+
+    #[Test]
+    public function the_thumbnail_is_downloaded_through_the_url_guard(): void
+    {
+        Http::fake([self::THUMBNAIL => Http::response($this->jpeg())]);
+
+        $this->thumbnail(['provider' => 'youtube', 'thumbnail_url' => self::THUMBNAIL]);
+
+        $this->assertSame(['i.ytimg.com'], $this->resolver->resolved);
+    }
+
+    #[Test]
+    public function a_thumbnail_host_without_a_public_address_is_not_downloaded(): void
+    {
+        Http::fake(['*' => Http::response($this->jpeg())]);
+
+        $this->assertSame(TranscoderErrorCode::ProviderFailed, $this->failure(fn () => $this->thumbnail(['provider' => 'youtube', 'thumbnail_url' => 'https://internal.ytimg.com/vi/a/hqdefault.jpg'])));
+        $this->assertSame(TranscoderErrorCode::ProviderFailed, $this->failure(fn () => $this->thumbnail(['provider' => 'youtube', 'thumbnail_url' => 'https://metadata.ytimg.com/latest/meta-data/'])));
+        $this->assertSame(TranscoderErrorCode::ProviderFailed, $this->failure(fn () => $this->thumbnail(['provider' => 'youtube', 'thumbnail_url' => 'https://unknown.ytimg.com/vi/a/hqdefault.jpg'])));
+        Http::assertNothingSent();
+    }
+
+    #[Test]
+    public function a_thumbnail_larger_than_the_limit_fails(): void
+    {
+        Http::fake([self::THUMBNAIL => Http::response($this->jpeg(), 200, ['Content-Length' => (string) (EmbedThumbnail::MAX_SIZE + 1)])]);
+
+        $this->assertSame(TranscoderErrorCode::LimitExceeded, $this->failure(fn () => $this->thumbnail(['provider' => 'youtube', 'thumbnail_url' => self::THUMBNAIL])));
     }
 }

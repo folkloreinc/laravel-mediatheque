@@ -103,8 +103,8 @@ return [
         // Source::url($url): files downloaded from a URL, behind the SSRF
         // guard (docs/decisions/0032). The download connects only to public
         // addresses, checked after resolving the host and pinned for the
-        // connection, and stops once the file is larger than the largest
-        // `max_size` of the types
+        // connection, and stops once the file is larger than `max_size` or
+        // than the largest `max_size` of the types, whichever is smaller
         'urls' => [
             // The hosts files may be downloaded from, with their subdomains,
             // such as ['cdn.example.com']; null for any public host. A list
@@ -122,6 +122,10 @@ return [
             // Seconds the whole download may take, and its connection
             'timeout' => 120,
             'connect_timeout' => 10,
+
+            // The largest file a URL import downloads: bytes, or a string
+            // such as "500M" or "2G"; null to only apply the types' limits
+            'max_size' => '1G',
         ],
     ],
 

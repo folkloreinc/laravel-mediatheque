@@ -2,12 +2,16 @@
 
 namespace Folklore\Mediatheque\Ingest\Url;
 
+use Closure;
 use Folklore\Mediatheque\Enums\RejectionReason;
 use Folklore\Mediatheque\Exceptions\FileRejected;
+use GuzzleHttp\Handler\CurlHandler;
+use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Http\Client\Factory as Http;
 use Illuminate\Http\Client\Response;
+use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 use Throwable;
@@ -18,24 +22,36 @@ use Throwable;
  * `Http::fake()`.
  *
  * - Every URL, the first and each redirect's, is checked by the guard, and
- *   the connection is pinned to the address the guard checked, with curl's
- *   `CURLOPT_RESOLVE`: a DNS answer that changes between the check and the
- *   connection (DNS rebinding) can't send it elsewhere.
+ *   the connection is pinned to the address the guard checked: the client's
+ *   last handler (PinnedConnection) hands the request to curl with
+ *   `CURLOPT_RESOLVE`, whatever handler, options or middleware the
+ *   application gave Laravel's client. A DNS answer that changes between
+ *   the check and the connection can't send it elsewhere.
  * - Redirects are followed by the downloader, not by the client, up to the
  *   policy's number.
- * - The size is checked against the largest size ingest accepts while the
- *   file is read: from the `Content-Length` header, and as bytes arrive, so
- *   a larger file is not downloaded whole.
- * - The whole download has the policy's timeout.
+ * - The size is checked against the limit while the file is read: from the
+ *   `Content-Length` header, and as bytes arrive, so a larger file is not
+ *   downloaded whole.
+ * - The whole download has the policy's timeout, and each connection its
+ *   connection timeout.
  */
 class UrlDownloader
 {
     private const array REDIRECTS = [301, 302, 303, 307, 308];
 
+    /** @var (Closure(RequestInterface, array<string, mixed>): PromiseInterface)|null */
+    private readonly ?Closure $curl;
+
+    /**
+     * @param  (Closure(RequestInterface, array<string, mixed>): PromiseInterface)|null  $curl  The handler that connects; Guzzle's curl handler by default
+     */
     public function __construct(
         private readonly UrlGuard $guard,
         private readonly Http $http,
-    ) {}
+        ?Closure $curl = null,
+    ) {
+        $this->curl = $curl;
+    }
 
     /**
      * Download a URL to a local path, and return its size.
@@ -56,7 +72,7 @@ class UrlDownloader
                 throw self::unreadable($url, 'took longer than '.$policy->timeout.' seconds');
             }
 
-            $response = $this->request($url, $target, $policy, $remaining, $maxSize, $path);
+            $response = $this->transfer($target, $policy, $maxSize, $path, $remaining, $url);
 
             $location = $response->header('Location');
             if (in_array($response->status(), self::REDIRECTS, true) && $location !== '') {
@@ -74,7 +90,7 @@ class UrlDownloader
             }
 
             if (! $response->successful()) {
-                throw self::unreadable($url, sprintf('answered with the status %d', $response->status()));
+                throw new UrlUnreadable(sprintf('The URL "%s" answered with the status %d.', $url, $response->status()), $response->status());
             }
 
             $length = $response->header('Content-Length');
@@ -121,18 +137,28 @@ class UrlDownloader
                     $abort();
                 }
             },
-            'progress' => $maxSize === null ? null : function (mixed $total, mixed $downloaded) use ($maxSize, $abort): void {
-                if ((is_int($total) && $total > $maxSize) || (is_int($downloaded) && $downloaded > $maxSize)) {
-                    $abort();
-                }
-            },
         ], fn (mixed $option) => $option !== null);
     }
 
-    private function request(string $url, Target $target, UrlPolicy $policy, int $timeout, ?int $maxSize, string $path): Response
+    /**
+     * Request a URL the guard checked, pinned to its address, into a local
+     * path. The response of a redirect is returned, not followed.
+     *
+     * @param  int|null  $maxSize  Bytes; null for no limit
+     * @param  int  $timeout  Seconds the request may take
+     * @param  string|null  $url  The URL to name in a rejection; the target's by default
+     *
+     * @throws FileRejected
+     * @throws RuntimeException When the connection can't be pinned
+     *
+     * @internal
+     */
+    public function transfer(Target $target, UrlPolicy $policy, ?int $maxSize, string $path, int $timeout, ?string $url = null): Response
     {
-        if (! extension_loaded('curl')) {
-            throw new RuntimeException('URL imports need the curl extension, which pins each connection to the address the SSRF guard checked.');
+        $url ??= $target->url;
+        $request = $this->http->withOptions([]);
+        if (array_key_exists('handler', $request->getOptions())) {
+            throw new RuntimeException('URL imports can\'t run with a "handler" in the HTTP client\'s options: it would replace the handler that pins each connection to the address the guard checked.');
         }
 
         // A redirect's body never stays in the file: Guzzle opens the sink only
@@ -141,8 +167,11 @@ class UrlDownloader
         $tooLarge = false;
 
         try {
-            return $this->http
+            return $request
                 ->withOptions($this->options($target, $policy, $timeout, $maxSize, $path, function () use (&$tooLarge) {
+                    $tooLarge = true;
+                }))
+                ->setHandler(new PinnedConnection($target, $this->curl(), $maxSize, function () use (&$tooLarge) {
                     $tooLarge = true;
                 }))
                 ->get($target->url);
@@ -157,6 +186,25 @@ class UrlDownloader
                 ? 'took longer than '.$policy->timeout.' seconds'
                 : 'can\'t be downloaded: '.$exception->getMessage());
         }
+    }
+
+    /**
+     * The handler that connects: curl, the only one that connects to the
+     * address the guard checked.
+     *
+     * @return Closure(RequestInterface, array<string, mixed>): PromiseInterface
+     */
+    private function curl(): Closure
+    {
+        if ($this->curl !== null) {
+            return $this->curl;
+        }
+
+        if (! function_exists('curl_init') || ! function_exists('curl_exec')) {
+            throw new RuntimeException('URL imports need the curl extension, which pins each connection to the address the SSRF guard checked.');
+        }
+
+        return (new CurlHandler)->__invoke(...);
     }
 
     private static function exceeds(string $length, int $maxSize): bool
@@ -175,11 +223,11 @@ class UrlDownloader
 
     private static function tooLarge(string $url, int $maxSize): FileRejected
     {
-        return FileRejected::because(RejectionReason::TooLarge, sprintf('The file of "%s" is larger than %d bytes, the largest file ingest accepts.', $url, $maxSize));
+        return FileRejected::because(RejectionReason::TooLarge, sprintf('The file of "%s" is larger than %d bytes, the largest file a URL import may download.', $url, $maxSize));
     }
 
-    private static function unreadable(string $url, string $why): FileRejected
+    private static function unreadable(string $url, string $why): UrlUnreadable
     {
-        return FileRejected::because(RejectionReason::Unreadable, sprintf('The URL "%s" %s.', $url, $why));
+        return new UrlUnreadable(sprintf('The URL "%s" %s.', $url, $why));
     }
 }

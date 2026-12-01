@@ -4,6 +4,7 @@ namespace Folklore\Mediatheque\Tests\Unit\Ingest;
 
 use ArrayObject;
 use Folklore\Mediatheque\Ingest\Url\HostResolver;
+use Folklore\Mediatheque\Ingest\Url\LimitedSink;
 use Folklore\Mediatheque\Ingest\Url\Target;
 use Folklore\Mediatheque\Ingest\Url\UrlDownloader;
 use Folklore\Mediatheque\Ingest\Url\UrlGuard;
@@ -74,7 +75,6 @@ class UrlDownloaderTest extends TestCase
         $options = $this->options(new Target('https://cdn.example.com/clip.mp4', 'cdn.example.com', 443, '93.184.216.34'), null);
 
         $this->assertArrayNotHasKey('on_headers', $options);
-        $this->assertArrayNotHasKey('progress', $options);
     }
 
     #[Test]
@@ -99,15 +99,22 @@ class UrlDownloaderTest extends TestCase
     }
 
     #[Test]
-    public function the_progress_stops_a_file_once_it_is_too_large(): void
+    public function the_sink_refuses_bytes_past_the_limit(): void
     {
-        $options = $this->options(new Target('https://cdn.example.com/clip.mp4', 'cdn.example.com', 443, '93.184.216.34'));
-        $this->assertIsCallable($options['progress']);
+        $path = (string) tempnam(sys_get_temp_dir(), 'mediatheque-sink-');
+        $flagged = new ArrayObject;
+        $sink = new LimitedSink($path, 10, function () use ($flagged) {
+            $flagged->append(true);
+        });
 
-        $options['progress'](0, 1000);
-
-        $this->expectException(RuntimeException::class);
-        $options['progress'](0, 1001);
+        $this->assertSame(6, $sink->write('123456'));
+        $this->assertSame(4, $sink->write('7890'));
+        $this->assertCount(0, $flagged);
+        $this->assertSame(0, $sink->write('1'), 'curl aborts a transfer whose write returns fewer bytes.');
+        $this->assertCount(1, $flagged);
+        $sink->close();
+        $this->assertSame('1234567890', file_get_contents($path));
+        unlink($path);
     }
 
     /**
