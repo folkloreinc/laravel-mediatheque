@@ -108,9 +108,18 @@ class OriginalReplacer
         $this->ingestor->write($file, $disk, $path, $media->visibility());
 
         try {
-            $replaced = $this->database->connection($media->getConnectionName())->transaction(
-                fn () => $this->swap($media, $file, $options, $disk, $path, $checksum),
-            );
+            $connection = $this->database->connection($media->getConnectionName());
+            $replaced = $connection->transaction(function () use ($connection, $media, $file, $options, $disk, $path, $checksum) {
+                $replaced = $this->swap($media, $file, $options, $disk, $path, $checksum);
+                // Once the file is recorded, an application's transaction that
+                // encloses the replacement can still roll it back: the file
+                // goes with it. Not when another call recorded the same file.
+                if ($replaced !== null) {
+                    MediaIngestor::deleteOnRollBack($connection, $this->filesystems->disk($disk), $path);
+                }
+
+                return $replaced;
+            });
         } catch (Throwable $exception) {
             $this->filesystems->disk($disk)->delete($path);
 

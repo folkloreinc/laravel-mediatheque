@@ -14,6 +14,10 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 - URL imports need the curl extension, and run inside `ingest()` rather than in a queued job, as [decisions/0006](docs/decisions/0006-ingest-and-uploads.md) planned: ingest a URL in a job of your own for large files (#91).
 
+### Fixed
+
+- A file ingested with `ingest()` or `replaceOriginal()` inside the application's own transaction is deleted when that transaction rolls back, even after the package's transaction committed, instead of staying on the disk with no row. `illuminate/database` 12.32 or later is required, for its `afterRollBack()`. An application that deleted the original itself after a rollback no longer needs to (#182).
+
 ## [2.0.0-alpha.19] - 2026-11-26
 
 Rewrite the references to media by id stored in an application's JSON columns with `mediatheque:upgrade --references` (#176).

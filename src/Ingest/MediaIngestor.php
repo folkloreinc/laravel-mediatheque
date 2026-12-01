@@ -27,6 +27,7 @@ use Illuminate\Contracts\Events\Dispatcher as Events;
 use Illuminate\Contracts\Filesystem\Factory as Filesystems;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Connection;
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -365,7 +366,13 @@ class MediaIngestor implements Ingestor
         $this->write($file, $disk, $path, $visibility);
 
         try {
-            $this->database->connection($media->getConnectionName())->transaction(function () use ($media, $source, $disk, $path, $mime, $size, $checksum) {
+            $connection = $this->database->connection($media->getConnectionName());
+            $connection->transaction(function () use ($connection, $filesystem, $media, $source, $disk, $path, $mime, $size, $checksum) {
+                // When an application's transaction encloses the ingest, it can
+                // still roll back the rows once this one commits: the file goes
+                // with them
+                self::deleteOnRollBack($connection, $filesystem, $path);
+
                 $media->save();
 
                 $original = Models::file()::query()->getModel()->newInstance();
@@ -523,6 +530,17 @@ class MediaIngestor implements Ingestor
      * `MediaCreated` and the probe, once the media is committed: when the
      * application ingests inside its own transaction, after it commits.
      */
+    /**
+     * Deletes a stored file if the transaction it is recorded in rolls back,
+     * or a transaction that encloses it: an application's own, or a test's.
+     */
+    public static function deleteOnRollBack(ConnectionInterface $connection, Filesystem $filesystem, string $path): void
+    {
+        if ($connection instanceof Connection) {
+            $connection->afterRollBack(fn () => $filesystem->delete($path));
+        }
+    }
+
     private function afterCommit(Model&Media $media, ?string $pipeline): void
     {
         $created = function () use ($media, $pipeline) {

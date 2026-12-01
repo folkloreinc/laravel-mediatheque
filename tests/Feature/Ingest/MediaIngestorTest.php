@@ -22,6 +22,7 @@ use Folklore\Mediatheque\Tests\Support\GpsImages;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -371,6 +372,44 @@ class MediaIngestorTest extends DatabaseTestCase
         }
 
         $this->assertNothingStored();
+    }
+
+    #[Test]
+    public function the_stored_file_is_deleted_when_the_application_s_transaction_rolls_back(): void
+    {
+        try {
+            DB::transaction(function () {
+                Mediatheque::ingest($this->upload('media/image.jpg', 'photo.jpg'));
+                $this->assertCount(1, Storage::disk('public')->allFiles());
+
+                throw new \RuntimeException('The application changed its mind.');
+            });
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('The application changed its mind.', $exception->getMessage());
+        }
+
+        $this->assertNothingStored();
+        Bus::assertNotDispatched(ProbeMedia::class);
+    }
+
+    #[Test]
+    public function the_stored_file_is_deleted_when_an_outer_transaction_rolls_back_after_an_inner_one_committed(): void
+    {
+        DB::beginTransaction();
+        DB::transaction(fn () => Mediatheque::ingest($this->upload('media/image.jpg', 'photo.jpg')));
+        $this->assertCount(1, Storage::disk('public')->allFiles());
+        DB::rollBack();
+
+        $this->assertNothingStored();
+    }
+
+    #[Test]
+    public function the_stored_file_is_kept_when_the_application_s_transaction_commits(): void
+    {
+        $media = DB::transaction(fn () => Mediatheque::ingest($this->upload('media/image.jpg', 'photo.jpg')));
+
+        $this->assertSame([(string) $media->original()?->path()], Storage::disk('public')->allFiles());
+        Bus::assertDispatched(ProbeMedia::class);
     }
 
     #[Test]
