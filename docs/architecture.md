@@ -217,7 +217,7 @@ Ingest steps:
 4. Store the original, create the media (`pending`) and dispatch `MediaCreated`.
 5. Queue the probe, then the type's pipeline.
 
-Ingest runs in a transaction: a failure leaves neither a stored file nor a row behind. When the application's own transaction encloses `ingest()` or `replaceOriginal()`, the package's is a savepoint: if the application's rolls back, even after the package's committed, the stored file is deleted with the rows (Laravel's `afterRollBack()`, hence `illuminate/database` 12.32 or later). The events and the probe wait for the application's transaction to commit.
+Ingest runs in a transaction: a failure leaves neither a stored file nor a row behind. When the application's own transaction encloses `ingest()` or `replaceOriginal()`, the package's is a savepoint: if the application's rolls back, even after the package's committed, the stored file is deleted with the rows (`TransactionFiles`, which follows the connection's transaction events: Laravel 12's `afterRollBack()` drops the callbacks of a nested transaction that committed). The events and the probe wait for the application's transaction to commit.
 
 ### Files uploaded directly to storage
 

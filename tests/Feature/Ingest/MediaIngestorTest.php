@@ -404,6 +404,25 @@ class MediaIngestorTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function the_stored_file_is_kept_when_a_later_transaction_rolls_back(): void
+    {
+        $media = DB::transaction(function () {
+            $media = Mediatheque::ingest($this->upload('media/image.jpg', 'photo.jpg'));
+
+            try {
+                DB::transaction(fn () => throw new \RuntimeException('Another write failed.'));
+            } catch (\RuntimeException $exception) {
+                $this->assertSame('Another write failed.', $exception->getMessage());
+            }
+
+            return $media;
+        });
+
+        $this->assertSame([(string) $media->original()?->path()], Storage::disk('public')->allFiles());
+        $this->assertSame(1, Media::query()->count());
+    }
+
+    #[Test]
     public function the_stored_file_is_kept_when_the_application_s_transaction_commits(): void
     {
         $media = DB::transaction(fn () => Mediatheque::ingest($this->upload('media/image.jpg', 'photo.jpg')));

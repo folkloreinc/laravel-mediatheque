@@ -63,6 +63,7 @@ class OriginalReplacer
         private readonly ExceptionHandler $exceptions,
         private readonly Events $events,
         private readonly Jobs $jobs,
+        private readonly TransactionFiles $transactionFiles,
     ) {}
 
     /**
@@ -115,7 +116,7 @@ class OriginalReplacer
                 // encloses the replacement can still roll it back: the file
                 // goes with it. Not when another call recorded the same file.
                 if ($replaced !== null) {
-                    MediaIngestor::deleteOnRollBack($connection, $this->filesystems->disk($disk), $path);
+                    $this->transactionFiles->deleteOnRollBack($connection, $this->filesystems->disk($disk), $path);
                 }
 
                 return $replaced;
