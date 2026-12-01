@@ -5,6 +5,7 @@ namespace Folklore\Mediatheque\Support;
 use Folklore\Mediatheque\Enums\Visibility;
 use Folklore\Mediatheque\Exceptions\InvalidConfig;
 use Folklore\Mediatheque\Exceptions\InvalidPipeline;
+use Folklore\Mediatheque\Ingest\Url\UrlPolicy;
 use Folklore\Mediatheque\Pipelines\PipelineDefinition;
 use Folklore\Mediatheque\Pipelines\Rendition;
 use Folklore\Mediatheque\Transcoders\Ffmpeg\FfmpegTranscoder;
@@ -118,6 +119,55 @@ final class MediathequeConfig
     public function maxSize(?TypeDefinition $type = null): ?int
     {
         return $type->maxSize ?? self::size('ingest.max_size', $this->config->get('mediatheque.ingest.max_size'));
+    }
+
+    /**
+     * The largest file ingest accepts of any type, in bytes: what a URL
+     * import may download before its type is known. Null for no limit.
+     */
+    public function largestMaxSize(): ?int
+    {
+        $largest = 0;
+
+        foreach ([null, ...array_values($this->types())] as $type) {
+            $max = $this->maxSize($type);
+            if ($max === null) {
+                return null;
+            }
+            $largest = max($largest, $max);
+        }
+
+        return $largest;
+    }
+
+    /**
+     * What URL imports may download (`ingest.urls`, docs/decisions/0032).
+     */
+    public function urlPolicy(): UrlPolicy
+    {
+        $hosts = $this->config->get('mediatheque.ingest.urls.hosts');
+        if ($hosts !== null && (! is_array($hosts) || ! array_is_list($hosts) || array_filter($hosts, fn (mixed $host) => ! is_string($host) || $host === '') !== [])) {
+            throw InvalidConfig::at('ingest.urls.hosts', 'expected a list of host names, or null for any public host');
+        }
+
+        $allowHttp = $this->config->get('mediatheque.ingest.urls.allow_http', false);
+        if (! is_bool($allowHttp)) {
+            throw InvalidConfig::at('ingest.urls.allow_http', 'expected true or false');
+        }
+
+        $redirects = $this->config->get('mediatheque.ingest.urls.redirects', 3);
+        if (! is_int($redirects) || $redirects < 0) {
+            throw InvalidConfig::at('ingest.urls.redirects', 'expected 0 or a positive integer');
+        }
+
+        /** @var list<string>|null $hosts */
+        return new UrlPolicy(
+            hosts: $hosts,
+            allowHttp: $allowHttp,
+            redirects: $redirects,
+            timeout: $this->positiveInt('ingest.urls.timeout', 120),
+            connectTimeout: $this->positiveInt('ingest.urls.connect_timeout', 10),
+        );
     }
 
     /**

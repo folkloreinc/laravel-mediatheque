@@ -38,6 +38,8 @@
         "illuminate/routing": "^12.0|^13.0",
         "illuminate/support": "^12.0|^13.0",
         "illuminate/validation": "^12.0|^13.0",
+        "guzzlehttp/psr7": "^2.6",
+        "psr/http-message": "^1.1|^2.0",
         "psr/log": "^2.0|^3.0",
         "rhukster/dom-sanitizer": "^1.0.7",
         "symfony/mime": "^7.2|^8.0",
@@ -55,6 +57,7 @@
         "rector/rector": "^2.2"
     },
     "suggest": {
+        "ext-curl": "Required to ingest from a URL (Source::url()), whose connections are pinned to the addresses the SSRF guard checked",
         "ext-imagick": "Probes and renders images, documents and fonts",
         "aws/aws-sdk-php": "Required by the mediaconvert transcoder",
         "league/flysystem-aws-s3-v3": "S3-compatible disks",

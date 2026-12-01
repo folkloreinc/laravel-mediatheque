@@ -15,6 +15,7 @@ final readonly class Source
 {
     /**
      * @param  resource|null  $stream
+     * @param  list<string>|null  $hosts
      */
     private function __construct(
         public SourceKind $kind,
@@ -24,6 +25,7 @@ final readonly class Source
         public ?string $url = null,
         public mixed $stream = null,
         public ?string $filename = null,
+        public ?array $hosts = null,
     ) {}
 
     public static function upload(UploadedFile $file): self
@@ -73,9 +75,12 @@ final readonly class Source
     }
 
     /**
-     * A file to download, in a queued job, behind the SSRF guard.
+     * A file to download, behind the SSRF guard (docs/decisions/0032): when
+     * it is ingested, the file is downloaded before the media is created.
+     *
+     * @param  list<string>|null  $hosts  The hosts it may be downloaded from, with their subdomains, instead of `mediatheque.ingest.urls.hosts`
      */
-    public static function url(string $url, ?string $filename = null): self
+    public static function url(string $url, ?string $filename = null, ?array $hosts = null): self
     {
         $scheme = parse_url($url, PHP_URL_SCHEME);
         $host = parse_url($url, PHP_URL_HOST);
@@ -86,7 +91,7 @@ final readonly class Source
 
         $path = parse_url($url, PHP_URL_PATH);
 
-        return new self(SourceKind::Url, url: $url, filename: $filename ?? (is_string($path) && basename($path) !== '' ? basename($path) : null));
+        return new self(SourceKind::Url, url: $url, filename: $filename ?? (is_string($path) && basename($path) !== '' ? basename($path) : null), hosts: $hosts);
     }
 
     /**

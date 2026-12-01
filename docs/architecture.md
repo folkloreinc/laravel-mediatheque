@@ -206,7 +206,7 @@ $media = Mediatheque::ingest($file, attributes: ['tenant_id' => $tenant->id]);  
 |---|---|
 | `UploadedFile`, local path, stream | Copied to the media's source |
 | A file already on a disk (`Source::disk()`) | Moved or copied without going through PHP when the disk allows it. This is how files that the browser uploaded directly to storage are ingested |
-| A URL (`Source::url()`) | Downloaded in a queued job, with an SSRF guard (public addresses only, size and time limits, redirects checked) |
+| A URL (`Source::url()`) | Downloaded before the media is created, behind the SSRF guard of `ingest.urls`: `https` only by default, no credentials or custom port, an optional list of hosts (`Source::url($url, hosts: ['cdn.example.com'])`), public addresses only, checked after resolving the host and pinned for the connection, each redirect checked again, the download stopped past the largest `max_size`, and a timeout ([decisions/0032](decisions/0032-url-imports-and-the-ssrf-guard.md)). Ingest it in a job of your own for large files |
 | An embed's page (`Source::embed()`) | Nothing is downloaded: a media of its provider's `video` or `audio` type, whose original is remote, for the providers of `embeds.providers`. The probe reads the provider; the media runs `embeds.pipeline` (`embed`, its poster from the provider's thumbnail, [decisions/0031](decisions/0031-embed-posters-and-refresh.md)), or none, and plays from its platform ([decisions/0029](decisions/0029-embeds.md)). `mediatheque:refresh-embeds` probes it again. `Mediatheque::importEmbed()` downloads its file with `embeds.import_pipeline`, as a rendition or as its new original ([decisions/0030](decisions/0030-import-embeds.md)) |
 
 Ingest steps:

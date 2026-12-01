@@ -83,7 +83,7 @@ What the pilot needs for its reserved videos. URL import ([#91](https://github.c
 - [ ] Documents: page count
 - [ ] Fonts: web fonts, family names
 - [ ] Animated GIF and WebP as video
-- [ ] URL import behind an SSRF guard (`Source::url()`, [#91](https://github.com/folkloreinc/laravel-mediatheque/issues/91)), which `laravel-folklore` 2's media references then use
+- [x] URL import behind an SSRF guard (`Source::url()`, [decisions/0032](decisions/0032-url-imports-and-the-ssrf-guard.md), [#91](https://github.com/folkloreinc/laravel-mediatheque/issues/91)), which `laravel-folklore` 2's media references then use, in 2.0.0-alpha.20
 - [ ] `mediaconvert` transcoder, asynchronous, polled by `mediatheque:refresh`
 - [ ] `mediatheque:doctor`, `mediatheque:run-pipeline`
 - [ ] Custom types, renditions and operations through the config and `extend*()`

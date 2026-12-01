@@ -35,6 +35,7 @@ One file per decision. A decision is not edited once accepted: a later one repla
 | [0029](0029-embeds.md) | Embeds, media whose original is a platform's page | Proposed, amended by 0030 and 0031 |
 | [0030](0030-import-embeds.md) | Importing an embed's file | Proposed |
 | [0031](0031-embed-posters-and-refresh.md) | An embed's poster, and its refresh | Proposed |
+| [0032](0032-url-imports-and-the-ssrf-guard.md) | URL imports and the SSRF guard | Proposed |
 
 Template:
 
