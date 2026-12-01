@@ -485,6 +485,7 @@ class UpgradeFromV1Test extends TestCase
         require_once self::fixturePath('json-data/JsonDataCast.php');
         require_once self::fixturePath('json-data/app/Models/Page.php');
         require_once self::fixturePath('json-data/app/Models/Article.php');
+        require_once self::fixturePath('json-data/app/Models/Report.php');
         $appPath = app_path();
         $this->app?->useAppPath(self::fixturePath('json-data/app'));
 
