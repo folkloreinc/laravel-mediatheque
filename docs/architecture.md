@@ -184,7 +184,7 @@ A type has a name, mime patterns, a default pipeline, the metadata it expects, a
 4. a file that matches no type is rejected, instead of becoming a `document`;
 5. mimes whose files a server could execute or a browser render as an active document (HTML, XML, scripts, executables) are never stored, even when a custom type's patterns accept them.
 
-`Mediatheque::type('unknown')` throws. Custom types register in the config or with `Mediatheque::extendType()`.
+`Mediatheque::type('unknown')` throws. An application adds its own types in the config ([Extension](#extension)).
 
 New in 2.0: the `captions` type (WebVTT and SRT, stored as VTT), with a `locale` and an optional `derived_from` pointing to the media it captions.
 
@@ -591,7 +591,10 @@ The fake stores files on fake disks, returns probe fixtures, and completes rendi
 - **Global scopes.** Package workers load models through the morph map and without global scopes, so a tenant scope that depends on the current request does not hide media from queued jobs.
 - **Path formatter.** Receives the media and the file: `{media.uid}`, `{media.tenant_id}` (a column's raw value, or the model's accessor when no column has that name, such as `{media.tenant_uid}`), `{type}`, `{handle}`, `{index}` (`-2` in a group, empty otherwise), `{extension}`, `{date(Y/m)}`. It builds originals with `file_path_format`, and each run's prefix with `run_path_format` (the media's placeholders and `{run}`). Every driver writes a run's files under its prefix: remote transcoders with their own file names, the `ffmpeg` driver with the last segment of `file_path_format`. A placeholder that names a missing attribute, or a value that would leave its directory, throws. Paths are recorded, so consumers never rebuild them.
 - **Operations of the `ffmpeg` driver.** An application's operation implements `Transcoders\Ffmpeg\Operation` (and `ChecksRequirements` to check its options before its input is copied), and registers under a name of its own in `transcoders.ffmpeg.operations`: `'app.bumper' => Bumper::class`. A name can't replace a built-in operation. Other drivers don't run them ([decisions/0027](decisions/0027-custom-operations-and-run-options.md)).
-- **Types, renditions, transcoders, probers, URL signers and sources** register through the config or `Mediatheque::extend*()`.
+- **Types and pipelines.** An application adds its own in the config, under `types` and `pipelines`, and removes a default one with `false`: `'paper' => ['mimes' => ['application/pdf'], 'pipeline' => 'document']`. A pipeline's renditions run the operations of its transcoder.
+- **Transcoders.** A driver implements `Contracts\Transcoder` and registers under a name with `TranscoderManager::extend()`, from a service provider: `app(TranscoderManager::class)->extend('cloud', fn (Container $app) => $app->make(CloudTranscoder::class))`. A pipeline names it in its `transcoder` key. `laravel-eclair` registers `eclair` this way.
+- **Probers and URLs.** The `Prober` and `UrlGenerator` contracts are bound in the container: an application binds its own implementation in a service provider, and the package resolves it everywhere.
+- **Planned.** URL signers for CDNs that sign their own URLs ([#129](https://github.com/folkloreinc/laravel-mediatheque/issues/129)), and `Mediatheque::extend*()` methods: which ones 2.0 has is decided before the release candidate ([roadmap](roadmap.md#parity-with-1x)). Disks are Laravel's: a source is a disk of `config/filesystems.php`.
 
 ## Commands
 
