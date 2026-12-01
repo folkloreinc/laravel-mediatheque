@@ -13,6 +13,7 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 ### Changed
 
 - URL imports need the curl extension, and run inside `ingest()` rather than in a queued job, as [decisions/0006](docs/decisions/0006-ingest-and-uploads.md) planned: ingest a URL in a job of your own for large files (#91).
+- `composer.json` requires what the code uses directly and only had through other packages: `guzzlehttp/guzzle`, `illuminate/collections`, `illuminate/pagination`, `league/flysystem`, `league/flysystem-local`, `nesbot/carbon`, `symfony/console`, `symfony/http-foundation`, and the extensions `ctype`, `dom`, `fileinfo`, `filter`, `libxml`, `mbstring`, `simplexml` and `tokenizer`. It suggests `ext-gd` and `ext-exif`, which read images when Imagick is not installed. CI checks that nothing the code uses is left undeclared (#185).
 
 ## [2.0.0-alpha.19] - 2026-11-26
 
