@@ -14,6 +14,10 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 - URL imports need the curl extension, and run inside `ingest()` rather than in a queued job, as [decisions/0006](docs/decisions/0006-ingest-and-uploads.md) planned: ingest a URL in a job of your own for large files (#91).
 
+### Fixed
+
+- Force-deleting a media and pruning runs delete the files the runs wrote under their prefix without recording them: the outputs of `keep: false` renditions, and the outputs a rendition wrote before it failed or was canceled (#183).
+
 ## [2.0.0-alpha.19] - 2026-11-26
 
 Rewrite the references to media by id stored in an application's JSON columns with `mediatheque:upgrade --references` (#176).
