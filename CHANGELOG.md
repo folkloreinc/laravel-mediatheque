@@ -14,6 +14,10 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 - URL imports need the curl extension, and run inside `ingest()` rather than in a queued job, as [decisions/0006](docs/decisions/0006-ingest-and-uploads.md) planned: ingest a URL in a job of your own for large files (#91).
 
+### Fixed
+
+- A probe run is created with its job in one transaction, under a lock on the media's row: a worker that dies in between no longer leaves the media `pending` for good, and two probe jobs for the same media share one run. A probe's outcome and `probeAgain()` move the media's status in one conditional update, so the pipeline starts once and two `probeAgain()` calls queue one probe (#184).
+
 ## [2.0.0-alpha.19] - 2026-11-26
 
 Rewrite the references to media by id stored in an application's JSON columns with `mediatheque:upgrade --references` (#176).

@@ -289,6 +289,20 @@ class MediathequeManagerTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function probe_again_from_two_requests_queues_one_probe(): void
+    {
+        Bus::fake([ProbeMedia::class]);
+        $media = $this->videoWhoseProbeFailed();
+        $other = $this->freshMedia($media);
+
+        $this->assertTrue(Mediatheque::probeAgain($media));
+        $this->assertFalse(Mediatheque::probeAgain($other));
+
+        Bus::assertDispatchedTimes(ProbeMedia::class, 1);
+        $this->assertSame(MediaStatus::Pending, $this->freshMedia($media)->status());
+    }
+
+    #[Test]
     public function probe_again_queues_the_probe_with_the_pipeline_ingest_chose(): void
     {
         Bus::fake([ProbeMedia::class]);

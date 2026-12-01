@@ -21,6 +21,7 @@ use Folklore\Mediatheque\Models\PipelineJob;
 use Folklore\Mediatheque\Models\PipelineRun;
 use Folklore\Mediatheque\Pipelines\Outputs;
 use Folklore\Mediatheque\Probe\ProbeOutcome;
+use Folklore\Mediatheque\Probe\ProbeResults;
 use Folklore\Mediatheque\Tests\Concerns\CreatesMedia;
 use Folklore\Mediatheque\Tests\DatabaseTestCase;
 use Folklore\Mediatheque\Tests\Feature\Models\Fixtures\TenantMedia;
@@ -279,6 +280,53 @@ class ProbeMediaTest extends DatabaseTestCase
         $run = PipelineRun::query()->where('name', 'probe')->sole();
         $this->assertSame(PipelineStatus::Completed, $run->status());
         $this->assertSame(2, $run->job('probe')?->attempts());
+    }
+
+    #[Test]
+    public function a_probe_run_is_never_saved_without_its_job(): void
+    {
+        $this->fakeProber(fn () => ProbeOutcome::done(['kind' => 'video']));
+        $media = $this->pendingMedia('video', 'media/test.mp4', 'video/mp4');
+        $saves = 0;
+        PipelineJob::creating(function () use (&$saves) {
+            if ($saves++ === 0) {
+                throw new RuntimeException('The worker died.');
+            }
+        });
+
+        try {
+            $this->probe($media);
+            $this->fail('Saving the job throws.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The worker died.', $exception->getMessage());
+        }
+
+        $this->assertSame(0, PipelineRun::query()->count(), 'The run is rolled back with its job.');
+
+        $this->probe($media);
+
+        $this->assertSame(PipelineStatus::Completed, PipelineRun::query()->where('name', 'probe')->sole()->status());
+        $this->assertSame(MediaStatus::Processing, $this->fresh($media)->status());
+    }
+
+    #[Test]
+    public function two_outcomes_for_the_same_media_start_its_pipeline_once(): void
+    {
+        Event::fake([MediaProbed::class, MediaFailed::class]);
+        $media = $this->pendingMedia('video', 'media/test.mp4', 'video/mp4');
+        $first = $this->fresh($media);
+        $second = $this->fresh($media);
+        $third = $this->fresh($media);
+
+        app(ProbeResults::class)->done($first, ['kind' => 'video', 'duration' => 1.0]);
+        app(ProbeResults::class)->done($second, ['kind' => 'video', 'duration' => 2.0]);
+        app(ProbeResults::class)->failed($third, new TranscoderError(TranscoderErrorCode::OperationFailed, 'Too late.'));
+
+        $this->assertSame(['video'], PipelineRun::query()->pluck('name')->all());
+        $this->assertSame(MediaStatus::Processing, $this->fresh($media)->status());
+        $this->assertSame(1.0, $this->fresh($media)->metadata('duration'));
+        Event::assertDispatchedTimes(MediaProbed::class, 1);
+        Event::assertNotDispatched(MediaFailed::class);
     }
 
     #[Test]

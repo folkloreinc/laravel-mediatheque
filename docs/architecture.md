@@ -240,7 +240,7 @@ interface Prober
 }
 ```
 
-Every probe is recorded as a run of the `probe` pipeline (one rendition, operation `probe`, no files) and completes through the recorder, like any run, so its duration, attempts and error are recorded ([decisions/0017](decisions/0017-monitoring-dashboard.md)). A prober that answers at once completes it in the probe job; a pending one records its external id, and its driver completes it. A retried probe job reuses its run. The media stays `pending` until then. `MediaProbed` is dispatched when the results are stored, and the pipeline starts then, never before: the one ingest chose (`pipeline:`), or the type's. A failed probe fails the media.
+Every probe is recorded as a run of the `probe` pipeline (one rendition, operation `probe`, no files) and completes through the recorder, like any run, so its duration, attempts and error are recorded ([decisions/0017](decisions/0017-monitoring-dashboard.md)). A prober that answers at once completes it in the probe job; a pending one records its external id, and its driver completes it. A retried probe job reuses its run: the run is looked for and created under a lock on the media's row, and saved with its job in one transaction, so two jobs for the same media share one run. The media stays `pending` until then, and leaves it in one conditional update, so only the first outcome stores its results and starts the pipeline. `MediaProbed` is dispatched when the results are stored, and the pipeline starts then, never before: the one ingest chose (`pipeline:`), or the type's. A failed probe fails the media.
 
 Probe results fill the media's `metadata`, with the [canonical keys](#metadata-keys), and the original's `width`, `height`, `duration` and `bitrate`.
 
@@ -319,7 +319,7 @@ Applications, commands and the monitoring dashboard act on runs through the same
 Mediatheque::retry($run);         // a new run of its failed and canceled renditions, forced; null if there is nothing to retry
 Mediatheque::cancel($run);        // through the transcoder's cancel capability; false if it can't
 Mediatheque::refresh($run);       // through the transcoder's refresh capability; false if it can't
-Mediatheque::probeAgain($media);  // a media whose probe failed goes back to pending; false for any other
+Mediatheque::probeAgain($media);  // a media whose probe failed goes back to pending; false for any other, and for a second call
 ```
 
 `retry()` returns null for a run that hasn't ended, and while the media has a run of the same pipeline in progress, so retrying twice doesn't create two runs. A probe that runs in the application's queue is canceled through the recorder; one pending with its driver isn't.

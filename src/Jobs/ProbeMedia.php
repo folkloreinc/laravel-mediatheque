@@ -156,9 +156,20 @@ class ProbeMedia implements ShouldQueue
 
     /**
      * The media's probe run that hasn't ended, from a previous try, or a new
-     * one, with its job queued.
+     * one, with its job queued. The media's row is locked while the run is
+     * looked for and created, and the run is saved with its job, so two jobs
+     * for the same media share one run, and no run is left without its job.
      */
     private function run(Model&Media $media, PathFormatter $paths): PipelineRun
+    {
+        return $media->getConnection()->transaction(function () use ($media, $paths): PipelineRun {
+            $media->newQueryWithoutScopes()->whereKey($media->getKey())->lockForUpdate()->first();
+
+            return $this->openRun($media) ?? $this->createRun($media, $paths);
+        });
+    }
+
+    private function openRun(Model&Media $media): ?PipelineRun
     {
         $open = Models::pipelineRun()::query()
             ->where('pipelinable_type', $media->getMorphClass())
@@ -169,10 +180,11 @@ class ProbeMedia implements ShouldQueue
             ->latest('id')
             ->first();
 
-        if ($open instanceof PipelineRun) {
-            return $open;
-        }
+        return $open instanceof PipelineRun ? $open : null;
+    }
 
+    private function createRun(Model&Media $media, PathFormatter $paths): PipelineRun
+    {
         $pipeline = new PipelineDefinition(PipelineDefinition::PROBE, [new Rendition(self::RENDITION, 'probe')], transcoder: 'prober');
         $uid = Uid::generate(PipelineRun::UID_PREFIX);
 
