@@ -68,7 +68,7 @@ class UrlDownloader
                     ));
                 }
 
-                $current = self::resolveLocation($current, $location);
+                $current = self::resolveLocation($target->url, $location);
 
                 continue;
             }
@@ -135,6 +135,9 @@ class UrlDownloader
             throw new RuntimeException('URL imports need the curl extension, which pins each connection to the address the SSRF guard checked.');
         }
 
+        // A redirect's body never stays in the file: Guzzle opens the sink only
+        // once a body arrives, so an empty final response wouldn't replace it
+        file_put_contents($path, '');
         $tooLarge = false;
 
         try {

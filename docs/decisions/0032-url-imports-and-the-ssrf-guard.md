@@ -16,6 +16,7 @@
 - **The guard** (`UrlGuard`) accepts a URL when:
   - its scheme is `https`, or `http` when `ingest.urls.allow_http` is true;
   - it has no user name or password, and no port but its scheme's;
+  - it has no backslash, space, control character (0x00-0x20, 0x7F) or non-ASCII character, which PHP's `parse_url()` and curl could read as different hosts. The URL requested is rebuilt from the checked scheme, host, path and query, without credentials or fragment, never the string received, and so is every redirect's;
   - its host is a host name whose last label starts with a letter, or an IP address in its canonical form. Hosts such as `2130706433`, `0x7f000001`, `0177.0.0.1` or `127.1`, which resolvers and curl read as addresses, are refused whatever they point to;
   - its host is one of `ingest.urls.hosts`, or one of their subdomains, when that list is set. A list passed to `Source::url($url, hosts: [...])` replaces it for that call. The list narrows what is allowed, and never lifts the address check;
   - **every** address the host resolves to (A and AAAA) is public (`PublicAddress`): private, loopback, link-local, shared (CGNAT), documentation, benchmark, multicast and reserved ranges are refused in IPv4 and IPv6, with IPv6 addresses that embed an IPv4 one (mapped, 6to4, Teredo), and NAT64 addresses whose IPv4 address is not public.

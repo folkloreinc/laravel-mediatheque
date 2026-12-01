@@ -11,6 +11,9 @@ namespace Folklore\Mediatheque\Ingest\Url;
  */
 final readonly class Target
 {
+    /**
+     * @param  string  $url  The URL to request, rebuilt from the parts the guard checked
+     */
     public function __construct(
         public string $url,
         public string $host,

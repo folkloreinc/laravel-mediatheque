@@ -136,6 +136,20 @@ class UrlIngestTest extends DatabaseTestCase
         yield 'short IPv4' => ['https://127.1/clip.mp4'];
         yield 'localhost' => ['https://localhost/clip.mp4'];
         yield 'trailing dot, which the pin would miss' => ['https://cdn.example.com./clip.mp4'];
+        yield 'backslash before a full-width at sign' => ["https://cdn.example.com\\\u{FF20}127.0.0.1/clip.mp4"];
+        yield 'IP, backslash, full-width at sign' => ["https://127.0.0.1\\\u{FF20}cdn.example.com/clip.mp4"];
+        yield 'backslash before an at sign' => ['https://cdn.example.com\\@127.0.0.1/clip.mp4'];
+        yield 'IP, backslash, at sign' => ['https://127.0.0.1\\@cdn.example.com/clip.mp4'];
+        yield 'fragment with a full-width at sign' => ["https://cdn.example.com#\u{FF20}127.0.0.1/clip.mp4"];
+        yield 'tab' => ["https://cdn.example.com/\tclip.mp4"];
+        yield 'tab in the host' => ["https://cdn.exa\tmple.com/clip.mp4"];
+        yield 'line feed' => ["https://cdn.example.com/clip.mp4\n"];
+        yield 'carriage return in the host' => ["https://cdn.example.com\r.evil.test/clip.mp4"];
+        yield 'space' => ['https://cdn.example.com /clip.mp4'];
+        yield 'null byte' => ["https://cdn.example.com\0.evil.test/clip.mp4"];
+        yield 'delete' => ["https://cdn.example.com\x7F/clip.mp4"];
+        yield 'non-ASCII host' => ['https://cdn.exämple.com/clip.mp4'];
+        yield 'non-ASCII dot' => ["https://cdn\u{3002}example\u{3002}com/clip.mp4"];
     }
 
     #[Test]
@@ -150,6 +164,49 @@ class UrlIngestTest extends DatabaseTestCase
         $this->assertStringContainsString($url, $exception->getMessage());
         Http::assertNothingSent();
         Event::assertDispatched(IngestRejected::class, fn (IngestRejected $event) => $event->reason === RejectionReason::ForbiddenUrl);
+    }
+
+    #[Test]
+    public function the_url_requested_is_rebuilt_from_the_checked_parts(): void
+    {
+        Http::fake(['*' => fn () => Http::response($this->video())]);
+
+        Mediatheque::ingest(Source::url('HTTPS://CDN.Example.com/clips/clip.mp4?token=a%20b#@127.0.0.1/'));
+        Mediatheque::ingest(Source::url('https://cdn.example.com'));
+
+        $this->assertSame(['https://cdn.example.com/clips/clip.mp4?token=a%20b', 'https://cdn.example.com/'], Http::recorded()->map(fn (array $pair) => $pair[0]->url())->all());
+        $this->assertSame(['cdn.example.com', 'cdn.example.com'], $this->resolver->resolved);
+    }
+
+    #[Test]
+    public function a_redirect_body_does_not_stay_in_the_downloaded_file(): void
+    {
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+        Http::fake([
+            'https://cdn.example.com/image.svg' => Http::response($this->video(), 302, ['Location' => '/final.svg']),
+            'https://cdn.example.com/final.svg' => Http::response($svg),
+        ]);
+
+        $media = Mediatheque::ingest(Source::url('https://cdn.example.com/image.svg'));
+
+        $this->assertSame('image', $media->type());
+        $original = $media->original();
+        $this->assertInstanceOf(File::class, $original);
+        $this->assertSame('image/svg+xml', $original->mime());
+        $this->assertLessThan(1000, $original->size());
+    }
+
+    #[Test]
+    public function an_empty_final_response_does_not_keep_the_redirect_body(): void
+    {
+        Http::fake([
+            'https://cdn.example.com/clip.mp4' => Http::response($this->video(), 302, ['Location' => '/empty.mp4']),
+            'https://cdn.example.com/empty.mp4' => Http::response(''),
+        ]);
+
+        $exception = $this->rejection(Source::url('https://cdn.example.com/clip.mp4'));
+        $this->assertNotSame(RejectionReason::ForbiddenUrl, $exception->reason);
+        $this->assertSame(0, Media::query()->count());
     }
 
     #[Test]

@@ -15,11 +15,16 @@ use Folklore\Mediatheque\Exceptions\FileRejected;
  *   its canonical form: an
  *   IPv4 address in decimal, octal or hexadecimal (`2130706433`,
  *   `0x7f000001`, `0177.0.0.1`, `127.1`) is refused, whatever it points to;
+ * - it has no backslash, space, control or non-ASCII character, which
+ *   parse_url() and curl could read as different hosts;
  * - its host is one of the policy's hosts, or their subdomains, when it has
  *   a list;
  * - every address the host resolves to is public (PublicAddress). The
  *   download then connects to the first one, so a second resolution can't
  *   point it elsewhere.
+ *
+ * The target's URL, the one requested, is rebuilt from the checked scheme,
+ * host, path and query.
  */
 class UrlGuard
 {
@@ -30,6 +35,12 @@ class UrlGuard
      */
     public function check(string $url, UrlPolicy $policy): Target
     {
+        // Characters that parsers read differently (PHP's parse_url() and
+        // curl): the host checked must be the host curl connects to
+        if (preg_match('/[\x00-\x20\x7F-\xFF\\\\]/', $url) === 1) {
+            throw self::forbidden($url, 'contains a backslash, a space, a control character or a non-ASCII character');
+        }
+
         $parts = parse_url($url);
         if ($parts === false || ! isset($parts['scheme'], $parts['host'])) {
             throw self::forbidden($url, 'is not a valid URL');
@@ -72,7 +83,11 @@ class UrlGuard
             }
         }
 
-        return new Target($url, $host, $default, $addresses[0], pinned: ! $isIp);
+        // The URL requested is rebuilt from the checked parts, without
+        // credentials or fragment, never the string received
+        $request = $scheme.'://'.$host.($parts['path'] ?? '/').(isset($parts['query']) ? '?'.$parts['query'] : '');
+
+        return new Target($request, $host, $default, $addresses[0], pinned: ! $isIp);
     }
 
     /**
