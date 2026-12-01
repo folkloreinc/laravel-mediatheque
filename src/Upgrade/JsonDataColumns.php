@@ -7,6 +7,7 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
 use SplFileInfo;
+use Throwable;
 
 /**
  * The JSON columns that `laravel-json-data` manages: those an application's
@@ -39,6 +40,9 @@ final class JsonDataColumns
     }
 
     /**
+     * A model that can't be built without arguments, or whose constructor
+     * throws, is left out: its casts can't be read.
+     *
      * @param  iterable<string>  $classes
      * @return array<string, class-string<Model>>
      */
@@ -47,11 +51,21 @@ final class JsonDataColumns
         $columns = [];
 
         foreach ($classes as $class) {
-            if (! is_subclass_of($class, Model::class) || (new ReflectionClass($class))->isAbstract()) {
+            if (! is_subclass_of($class, Model::class)) {
                 continue;
             }
 
-            $model = new $class;
+            $reflection = new ReflectionClass($class);
+            if ($reflection->isAbstract() || ($reflection->getConstructor()?->getNumberOfRequiredParameters() ?? 0) > 0) {
+                continue;
+            }
+
+            try {
+                $model = new $class;
+            } catch (Throwable) {
+                continue;
+            }
+
             foreach ($model->getCasts() as $attribute => $cast) {
                 if (is_a(explode(':', $cast, 2)[0], self::CAST, true)) {
                     $columns[$model->getTable().'.'.$attribute] ??= $class;

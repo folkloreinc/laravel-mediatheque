@@ -456,6 +456,29 @@ class OriginalReplacerTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function replacing_back_with_the_original_in_a_transaction_that_rolls_back_keeps_its_file(): void
+    {
+        $media = $this->video();
+        Mediatheque::replaceOriginal($media, $this->upload('media/test.mp4', 'first cut.mp4', 'first cut'));
+        $first = (string) $media->original()?->path();
+        $stored = $this->storedFiles();
+
+        try {
+            DB::transaction(function () use ($media) {
+                Mediatheque::replaceOriginal($media, $this->upload('media/test.mp4', 'second cut.mp4', 'second cut'));
+                Mediatheque::replaceOriginal($media, $this->upload('media/test.mp4', 'first cut.mp4', 'first cut'));
+
+                throw new RuntimeException('The application changed its mind.');
+            });
+        } catch (RuntimeException $exception) {
+            $this->assertSame('The application changed its mind.', $exception->getMessage());
+        }
+
+        $this->assertSame($first, $media->fresh()?->original()?->path());
+        $this->assertSame($stored, $this->storedFiles(), 'The second cut is deleted, and the first one stays.');
+    }
+
+    #[Test]
     public function the_new_file_is_deleted_when_saving_fails(): void
     {
         $media = $this->video();
