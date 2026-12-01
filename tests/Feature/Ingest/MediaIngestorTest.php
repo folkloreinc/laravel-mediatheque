@@ -17,11 +17,13 @@ use Folklore\Mediatheque\Ingest\Source;
 use Folklore\Mediatheque\Jobs\ProbeMedia;
 use Folklore\Mediatheque\Models\File;
 use Folklore\Mediatheque\Models\Media;
+use Folklore\Mediatheque\Support\MediathequeConfig;
 use Folklore\Mediatheque\Tests\DatabaseTestCase;
 use Folklore\Mediatheque\Tests\Support\GpsImages;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -128,6 +130,22 @@ class MediaIngestorTest extends DatabaseTestCase
         $this->assertSame('image/jpeg', $media->original()?->mime());
         $this->assertStringEndsWith('/original.jpg', (string) $polyglot->original()?->path());
         $this->assertSame('shell.php', $media->name());
+    }
+
+    #[Test]
+    public function an_application_registers_its_own_type_in_the_config(): void
+    {
+        config([
+            'mediatheque.types.document' => false,
+            'mediatheque.types.paper' => ['mimes' => ['application/pdf'], 'pipeline' => 'document', 'max_size' => '1M'],
+        ]);
+
+        $media = Mediatheque::ingest($this->upload('media/document.pdf', 'paper.pdf'));
+
+        $this->assertSame('paper', $media->type());
+        $this->assertSame('application/pdf', $media->original()?->mime());
+        $this->assertSame('document', app(MediathequeConfig::class)->type('paper')->pipeline);
+        Bus::assertDispatched(ProbeMedia::class);
     }
 
     #[Test]
@@ -371,6 +389,63 @@ class MediaIngestorTest extends DatabaseTestCase
         }
 
         $this->assertNothingStored();
+    }
+
+    #[Test]
+    public function the_stored_file_is_deleted_when_the_application_s_transaction_rolls_back(): void
+    {
+        try {
+            DB::transaction(function () {
+                Mediatheque::ingest($this->upload('media/image.jpg', 'photo.jpg'));
+                $this->assertCount(1, Storage::disk('public')->allFiles());
+
+                throw new \RuntimeException('The application changed its mind.');
+            });
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('The application changed its mind.', $exception->getMessage());
+        }
+
+        $this->assertNothingStored();
+        Bus::assertNotDispatched(ProbeMedia::class);
+    }
+
+    #[Test]
+    public function the_stored_file_is_deleted_when_an_outer_transaction_rolls_back_after_an_inner_one_committed(): void
+    {
+        DB::beginTransaction();
+        DB::transaction(fn () => Mediatheque::ingest($this->upload('media/image.jpg', 'photo.jpg')));
+        $this->assertCount(1, Storage::disk('public')->allFiles());
+        DB::rollBack();
+
+        $this->assertNothingStored();
+    }
+
+    #[Test]
+    public function the_stored_file_is_kept_when_a_later_transaction_rolls_back(): void
+    {
+        $media = DB::transaction(function () {
+            $media = Mediatheque::ingest($this->upload('media/image.jpg', 'photo.jpg'));
+
+            try {
+                DB::transaction(fn () => throw new \RuntimeException('Another write failed.'));
+            } catch (\RuntimeException $exception) {
+                $this->assertSame('Another write failed.', $exception->getMessage());
+            }
+
+            return $media;
+        });
+
+        $this->assertSame([(string) $media->original()?->path()], Storage::disk('public')->allFiles());
+        $this->assertSame(1, Media::query()->count());
+    }
+
+    #[Test]
+    public function the_stored_file_is_kept_when_the_application_s_transaction_commits(): void
+    {
+        $media = DB::transaction(fn () => Mediatheque::ingest($this->upload('media/image.jpg', 'photo.jpg')));
+
+        $this->assertSame([(string) $media->original()?->path()], Storage::disk('public')->allFiles());
+        Bus::assertDispatched(ProbeMedia::class);
     }
 
     #[Test]

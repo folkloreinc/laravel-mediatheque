@@ -23,6 +23,7 @@ use Folklore\Mediatheque\Models\PipelineRun;
 use Folklore\Mediatheque\Pipelines\Rendition;
 use Folklore\Mediatheque\Support\LocalFiles;
 use Folklore\Mediatheque\Tests\DatabaseTestCase;
+use Folklore\Mediatheque\Tests\Support\SecondOutputMissingOperation;
 use Folklore\Mediatheque\Tests\Support\TrimOperation;
 use Folklore\Mediatheque\Transcoders\Ffmpeg\FfmpegTranscoder;
 use Folklore\Mediatheque\Transcoders\Ffmpeg\OperationContext;
@@ -484,6 +485,31 @@ class FfmpegTranscoderTest extends DatabaseTestCase
         $this->ingest('media/test.mp4', 'clip.mp4');
 
         Event::assertDispatched(RenditionProgressed::class, fn (RenditionProgressed $event) => $event->rendition() === 'h264' && $event->progress > 0 && $event->progress < 1);
+    }
+
+    #[Test]
+    public function the_outputs_a_failed_rendition_wrote_are_deleted_with_the_media(): void
+    {
+        config([
+            'mediatheque.transcoders.ffmpeg.operations' => ['app.pair' => SecondOutputMissingOperation::class],
+            'mediatheque.pipelines.pairs' => ['renditions' => ['pair' => ['op' => 'app.pair', 'role' => 'edit']]],
+        ]);
+        $media = $this->ingest('media/image.jpg', 'photo.jpg');
+
+        try {
+            Mediatheque::runPipeline($media, 'pairs');
+        } catch (\Throwable $exception) {
+            $this->assertStringContainsString('1.jpg', $exception->getMessage());
+        }
+
+        $run = PipelineRun::query()->where('name', 'pairs')->sole();
+        $this->assertSame(PipelineStatus::Failed, $run->status());
+        $this->assertCount(1, Storage::disk('public')->allFiles($run->pathPrefix()), 'The first output was written, and not recorded.');
+        $this->assertNull($media->fresh()?->file('pair'));
+
+        $media->forceDelete();
+
+        $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
     private function withTrimOperation(): void

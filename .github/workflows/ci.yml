@@ -48,6 +48,34 @@ jobs:
             - name: Run static analysis
               run: composer analyse -- --no-progress
 
+    dependencies:
+        name: Declared dependencies
+        runs-on: ubuntu-24.04
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+            - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+              with:
+                  php-version: '8.4'
+                  coverage: none
+                  tools: composer-require-checker:4.25.0
+
+            # The dev dependencies install laravel/framework, which replaces the
+            # illuminate/* components: the checker can only tell which component
+            # declares a class when the components themselves are installed
+            - name: Install the package's own dependencies
+              run: |
+                  jq 'del(."require-dev") | .conflict["laravel/framework"] = "*"' composer.json > composer.tmp.json
+                  mv composer.tmp.json composer.json
+                  composer update --no-dev --prefer-dist --no-interaction --no-progress
+
+            # Every class, function and constant the code uses comes from a
+            # package or an extension that composer.json requires, or is listed
+            # in composer-require-checker.json (optional packages and extensions)
+            - name: Check that every dependency is declared
+              run: composer-require-checker check --config-file=composer-require-checker.json composer.json
+
     dashboard:
         name: Dashboard
         runs-on: ubuntu-24.04
@@ -295,7 +323,7 @@ jobs:
     # releases it. See "Releases" in AGENTS.md.
     release:
         name: Release
-        needs: [lint, tests, mysql, postgresql, dashboard]
+        needs: [lint, dependencies, tests, mysql, postgresql, dashboard]
         if: github.event_name == 'push' && github.ref == 'refs/heads/v2.x'
         runs-on: ubuntu-24.04
         timeout-minutes: 5

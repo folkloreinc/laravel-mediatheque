@@ -154,6 +154,63 @@ class PruneCommandTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function pruning_a_run_deletes_the_files_it_wrote_without_recording_them(): void
+    {
+        $media = $this->createMedia();
+        $pruned = $this->createRun($media, 'video', PipelineStatus::Completed, Date::now()->subDays(20));
+        $prefix = 'video/'.$media->uid.'/'.$pruned->uid;
+        $pruned->forceFill(['path_prefix' => $prefix])->save();
+        $this->createRun($media, 'video', PipelineStatus::Completed, Date::now()->subDays(10));
+        $kept = $this->createFile($media, 'h264', ['path' => $prefix.'/h264.mp4', 'pipeline_job_id' => $pruned->pipelineJobs()->value('id')]);
+        Storage::disk('public')->put($prefix.'/h264.mp4', 'h264');
+        // A rendition that is not kept, and the first output of one whose second failed to write
+        Storage::disk('public')->put($prefix.'/small.mp4', 'small');
+        Storage::disk('public')->put($prefix.'/thumbnails-0.jpg', 'thumbnail');
+
+        // A run converted from 1.x: its prefix is the directory of its files, which others share
+        $legacyMedia = $this->createMedia();
+        $legacy = $this->createRun($legacyMedia, 'video', PipelineStatus::Completed, Date::now()->subDays(20));
+        $this->createRun($legacyMedia, 'video', PipelineStatus::Completed, Date::now()->subDays(10));
+        Storage::disk('public')->put('video/'.$legacyMedia->uid.'/unrecorded.bin', 'kept');
+
+        $this->prune()->assertSuccessful();
+
+        $this->assertNull($pruned->fresh());
+        $this->assertNull($legacy->fresh());
+        $this->assertSame([$kept->path, 'video/'.$legacyMedia->uid.'/unrecorded.bin'], Storage::disk('public')->allFiles());
+    }
+
+    #[Test]
+    public function pruning_a_run_whose_files_are_all_unrecorded_deletes_its_prefix(): void
+    {
+        $media = $this->createMedia();
+        $pruned = $this->createRun($media, 'video', PipelineStatus::Failed, Date::now()->subDays(20));
+        $prefix = 'video/'.$media->uid.'/'.$pruned->uid;
+        $pruned->forceFill(['path_prefix' => $prefix])->save();
+        $this->createRun($media, 'video', PipelineStatus::Completed, Date::now()->subDays(10));
+        Storage::disk('public')->put($prefix.'/h264.mp4', 'partial');
+
+        $this->prune()->assertSuccessful();
+
+        $this->assertSame([], Storage::disk('public')->allFiles());
+        $this->assertSame([], Storage::disk('public')->allDirectories('video/'.$media->uid));
+    }
+
+    #[Test]
+    public function force_deletion_deletes_what_the_runs_wrote_without_recording_it(): void
+    {
+        $media = $this->storedMedia();
+        $run = PipelineRun::query()->sole();
+        $prefix = 'video/'.$media->uid.'/'.$run->uid;
+        $run->forceFill(['path_prefix' => $prefix])->save();
+        Storage::disk('public')->put($prefix.'/thumbnail.jpg', 'not kept');
+
+        $media->forceDelete();
+
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    #[Test]
     public function a_dry_run_lists_and_deletes_nothing(): void
     {
         $media = $this->storedMedia();

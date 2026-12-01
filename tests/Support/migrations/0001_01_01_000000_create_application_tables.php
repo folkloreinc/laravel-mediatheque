@@ -31,10 +31,17 @@ return new class extends Migration
             $table->string('title');
             $table->json('data')->nullable();
         });
+
+        // JSON data that no model casts with laravel-json-data's cast
+        Schema::create('articles', function (Blueprint $table) {
+            $table->id();
+            $table->json('data')->nullable();
+        });
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('articles');
         Schema::dropIfExists('pages');
         Schema::dropIfExists('posts');
         Schema::dropIfExists('users');
