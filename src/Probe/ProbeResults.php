@@ -27,7 +27,8 @@ use Illuminate\Database\Eloquent\Model;
  *   the `image` pipeline, whose `web` rendition is for HEIC).
  * - Failed: the media is `failed` (`MediaFailed`).
  *
- * Only a `pending` media is updated, so a repeated probe changes nothing.
+ * Only a `pending` media is updated, and the status moves in one
+ * conditional update, so a repeated or concurrent probe changes nothing.
  */
 class ProbeResults
 {
@@ -43,7 +44,7 @@ class ProbeResults
      */
     public function done(Model&Media $media, array $metadata, ?string $pipeline = null): void
     {
-        if ($media->status() !== MediaStatus::Pending) {
+        if (! $this->claim($media, MediaStatus::Processing)) {
             return;
         }
 
@@ -89,12 +90,37 @@ class ProbeResults
 
     public function failed(Model&Media $media, TranscoderError $error): void
     {
-        if ($media->status() !== MediaStatus::Pending) {
+        if (! $this->claim($media, MediaStatus::Failed)) {
             return;
         }
 
-        $media->forceFill(['status' => MediaStatus::Failed])->save();
         $this->events->dispatch(new MediaFailed($media, $error));
+    }
+
+    /**
+     * Moves a `pending` media to this status in one conditional update, read
+     * from the database rather than from the model: of two outcomes for the
+     * same media, only the first one stores its results and starts the
+     * pipeline.
+     */
+    private function claim(Model&Media $media, MediaStatus $status): bool
+    {
+        if ($media->status() !== MediaStatus::Pending) {
+            return false;
+        }
+
+        $claimed = $media->newQueryWithoutScopes()
+            ->whereKey($media->getKey())
+            ->where('status', MediaStatus::Pending)
+            ->update(['status' => $status]);
+
+        if ($claimed === 0) {
+            return false;
+        }
+
+        $media->forceFill(['status' => $status])->syncOriginalAttribute('status');
+
+        return true;
     }
 
     private static function int(mixed $value): ?int

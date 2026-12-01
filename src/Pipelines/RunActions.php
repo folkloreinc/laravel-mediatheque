@@ -154,7 +154,9 @@ class RunActions
     /**
      * A media whose probe failed is `failed` and has no `kind`: every probe
      * that completes writes one. It goes back to `pending`, and its probe is
-     * queued with the pipeline its last probe was to start.
+     * queued with the pipeline its last probe was to start. The status moves
+     * in one conditional update, so a second call finds it `pending` and
+     * queues nothing.
      */
     public function probeAgain(Media $media): bool
     {
@@ -167,9 +169,18 @@ class RunActions
             return false;
         }
 
+        // Only one call moves the media out of `failed`, so two requests queue one probe
+        $claimed = $media->newQueryWithoutScopes()
+            ->whereKey($key)
+            ->where('status', MediaStatus::Failed)
+            ->update(['status' => MediaStatus::Pending]);
+        if ($claimed === 0) {
+            return false;
+        }
+
         $last = $this->runs($media, PipelineDefinition::PROBE)->latest('id')->first();
 
-        $media->forceFill(['status' => MediaStatus::Pending])->save();
+        $media->forceFill(['status' => MediaStatus::Pending])->syncOriginalAttribute('status');
         $this->jobs->dispatch(new ProbeMedia($key, $last instanceof PipelineRun ? $last->nextPipeline() : null));
 
         return true;
