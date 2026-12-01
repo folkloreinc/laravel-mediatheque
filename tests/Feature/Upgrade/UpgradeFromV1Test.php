@@ -83,6 +83,14 @@ class UpgradeFromV1Test extends TestCase
         return $data;
     }
 
+    private function articleData(): string
+    {
+        $data = DB::table('articles')->value('data');
+        $this->assertIsString($data);
+
+        return $data;
+    }
+
     private function uid(int $media): string
     {
         $uid = DB::table($this->table('medias'))->where('id', $media)->value('uid');
@@ -484,15 +492,15 @@ class UpgradeFromV1Test extends TestCase
             $this->assertSame(1, Artisan::call('mediatheque:upgrade', ['--check' => true, '--references' => ['pages.data']]));
             $this->assertStringContainsString("cast with laravel-json-data's JsonDataCast: pages.data (App\Models\Page)", Artisan::output());
             $this->assertSame(1, Artisan::call('mediatheque:upgrade', ['--force' => true, '--references' => ['articles.data', 'pages.data']]));
-            $this->assertSame('{"image":"medias://1"}', $this->pageData(1));
-            $this->assertSame('{"image":"medias://1"}', DB::table('articles')->value('data'));
+            $this->assertEquals((object) ['image' => 'medias://1'], json_decode($this->pageData(1)));
+            $this->assertEquals((object) ['image' => 'medias://1'], json_decode($this->articleData()));
 
             // A column that no model casts with JsonDataCast is rewritten, with a note
             $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true, '--references' => ['articles.data']]));
             $output = Artisan::output();
             $this->assertStringContainsString('laravel-json-data is installed', $output);
             $this->assertStringContainsString('json-data:rewrite-references', $output);
-            $this->assertEquals((object) ['image' => 'media://'.$this->uid(1)], json_decode((string) DB::table('articles')->value('data')));
+            $this->assertEquals((object) ['image' => 'media://'.$this->uid(1)], json_decode($this->articleData()));
 
             // Or one it manages, when asked to
             $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true, '--references' => ['pages.data'], '--accept-json-data-columns' => true]));
