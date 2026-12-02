@@ -69,11 +69,15 @@ class MediathequeManager implements Mediatheque
      * application's global scopes. Runs and renditions are narrowed
      * through their media.
      *
+     * The scope goes to the current container's `Monitoring`, the one the
+     * request reads: under Octane, a manager resolved before the request
+     * holds the application each request is cloned from.
+     *
      * @param  (Closure(Builder<covariant Model>, string): mixed)|null  $scope
      */
     public function monitoringScope(?Closure $scope): void
     {
-        $this->container->make(Monitoring::class)->scopeUsing($scope);
+        app(Monitoring::class)->scopeUsing($scope);
     }
 
     public function resolve(MediaReference|string $reference): ?Media

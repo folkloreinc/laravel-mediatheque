@@ -649,7 +649,7 @@ The queries ignore the application's global scopes, as the package's workers do.
 Mediatheque::monitoringScope(fn (Builder $query, string $model) => $query->where('tenant_id', $tenant->id));
 ```
 
-The scope lasts as long as the request or the job that sets it: `Monitoring` is a scoped binding, which Octane and the queue worker forget between two requests or jobs. Set it where each request or job starts (a tenant middleware), not once when the application boots. `Mediatheque::fake()` keeps the scope without reading anything with it: `assertMonitoringScoped()` checks that one was set ([#181](https://github.com/folkloreinc/laravel-mediatheque/issues/181)).
+The scope lasts as long as the request or the job that sets it: `Monitoring` is a scoped binding, which Octane and the queue worker forget between two requests or jobs. Set it where each request or job starts (a tenant middleware), not once when the application boots. `monitoringScope()` writes it to the current container's `Monitoring`, so a manager resolved before an Octane request still scopes that request. `Mediatheque::fake()` keeps the scope without reading anything with it: `assertMonitoringScoped()` checks that one was set ([#181](https://github.com/folkloreinc/laravel-mediatheque/issues/181)).
 
 ### The dashboard
 

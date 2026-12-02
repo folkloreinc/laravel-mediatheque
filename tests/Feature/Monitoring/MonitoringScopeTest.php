@@ -8,8 +8,11 @@ use Folklore\Mediatheque\Monitoring\Monitoring;
 use Folklore\Mediatheque\Monitoring\Period;
 use Folklore\Mediatheque\Tests\Concerns\CreatesMedia;
 use Folklore\Mediatheque\Tests\DatabaseTestCase;
+use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Foundation\Application;
 use Illuminate\Queue\Worker;
+use Illuminate\Support\Facades\Facade;
 use PHPUnit\Framework\Attributes\Test;
 use ReflectionProperty;
 
@@ -81,6 +84,41 @@ class MonitoringScopeTest extends DatabaseTestCase
         $this->assertIsCallable($reset);
         $reset();
 
+        $this->assertSame(2, $this->mediaCount());
+    }
+
+    #[Test]
+    public function a_manager_built_before_the_request_scopes_the_request(): void
+    {
+        $this->createMedia(['name' => 'Mine']);
+        $this->createMedia(['name' => 'Theirs']);
+
+        // The manager is resolved in the application Octane boots once (a
+        // provider's boot, or octane.warm), then each request runs in a
+        // clone of it, which becomes the current container
+        $base = $this->app;
+        $this->assertInstanceOf(Application::class, $base);
+        $manager = $base->make(MediathequeContract::class);
+        $sandbox = clone $base;
+        Container::setInstance($sandbox);
+        Facade::clearResolvedInstances();
+        Facade::setFacadeApplication($sandbox);
+
+        try {
+            // As a tenant middleware does, in the request
+            Mediatheque::monitoringScope(fn (Builder $query) => $query->where('name', 'Mine'));
+            $this->assertSame($manager, Mediatheque::getFacadeRoot());
+
+            // What the dashboard's controller reads, from the request's container
+            $this->assertSame(1, array_sum($sandbox->make(Monitoring::class)->overview(Period::lastHours(24))->media));
+        } finally {
+            Container::setInstance($base);
+            Facade::clearResolvedInstances();
+            Facade::setFacadeApplication($base);
+        }
+
+        // Octane forgets the base application's scoped instances after each request
+        $base->forgetScopedInstances();
         $this->assertSame(2, $this->mediaCount());
     }
 }
