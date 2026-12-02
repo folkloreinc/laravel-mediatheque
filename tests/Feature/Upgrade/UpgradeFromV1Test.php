@@ -297,6 +297,8 @@ class UpgradeFromV1Test extends TestCase
         $this->create1xDatabase();
         $this->migrate();
         $this->upgrade();
+        $attachments = DB::table($this->table('medias_pivot'))->count();
+        $this->assertGreaterThan(0, $attachments);
 
         foreach (array_reverse(InstallCommand::upgradeMigrations()) as $path) {
             $migration = require $path;
@@ -310,10 +312,17 @@ class UpgradeFromV1Test extends TestCase
         $this->assertFalse(Schema::hasColumn($this->table('files'), 'media_id'));
         $this->assertFalse(Schema::hasColumn($this->table('medias'), 'uid'));
         $this->assertFalse(Schema::hasColumn($this->table('pipelines'), 'uid'));
-        $keys = fn (string $table) => Schema::hasTable($this->table($table)) ? array_merge(...array_column(Schema::getForeignKeys($this->table($table)), 'columns')) : [];
+        $keys = fn (string $table) => array_merge(...array_column(Schema::getForeignKeys($this->table($table)), 'columns'));
         $this->assertSame([], $keys('files'));
         $this->assertNotContains('pipeline_id', $keys('pipelines_jobs'));
         $this->assertNotContains('media_id', $keys('medias_pivot'));
+
+        // The 1.x tables and their rows stay: the attachments are 1.x's
+        foreach (['medias', 'medias_pivot', 'files', 'files_pivot', 'pipelines', 'pipelines_jobs', 'metadatas'] as $table) {
+            $this->assertTrue(Schema::hasTable($this->table($table)), $table);
+        }
+        $this->assertSame($attachments, DB::table($this->table('medias_pivot'))->count());
+        $this->assertSame(1, DB::table($this->table('medias_pivot'))->where('media_id', 1)->count());
     }
 
     #[Test]
