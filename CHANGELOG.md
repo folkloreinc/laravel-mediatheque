@@ -33,6 +33,8 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 - `mediatheque:upgrade --references` writes each row by its own id when the table is keyed by a uuid, a ulid or any other string. It cast the id to an integer, so the rows of such a table were all written as `id = 0`: on MySQL, every row whose id starts with a letter got another row's JSON (#194).
 
+- The `down()` of `upgrade_mediatheque_tables_from_1x` drops the foreign keys that `mediatheque:upgrade` adds (`files.media_id`, `pipelines_jobs.pipeline_id`, `medias_pivot.media_id`) before the indexes and columns they use, so the published migrations roll back after the conversion instead of failing half-way on MySQL. The data the conversion overwrote is not restored: to go back to 1.x, restore your backup (#154).
+
 ## [2.0.0-alpha.19] - 2026-11-26
 
 Rewrite the references to media by id stored in an application's JSON columns with `mediatheque:upgrade --references` (#176).

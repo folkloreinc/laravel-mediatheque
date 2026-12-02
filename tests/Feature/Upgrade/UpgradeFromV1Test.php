@@ -292,6 +292,31 @@ class UpgradeFromV1Test extends TestCase
     }
 
     #[Test]
+    public function the_migrations_roll_back_after_the_upgrade_added_its_foreign_keys(): void
+    {
+        $this->create1xDatabase();
+        $this->migrate();
+        $this->upgrade();
+
+        foreach (array_reverse(InstallCommand::upgradeMigrations()) as $path) {
+            $migration = require $path;
+            if (! is_object($migration) || ! method_exists($migration, 'down')) {
+                $this->fail('The migration has no down().');
+            }
+            $migration->down();
+        }
+
+        // The tables are back to their 1.x columns, without the 2.0 foreign keys
+        $this->assertFalse(Schema::hasColumn($this->table('files'), 'media_id'));
+        $this->assertFalse(Schema::hasColumn($this->table('medias'), 'uid'));
+        $this->assertFalse(Schema::hasColumn($this->table('pipelines'), 'uid'));
+        $keys = fn (string $table) => Schema::hasTable($this->table($table)) ? array_merge(...array_column(Schema::getForeignKeys($this->table($table)), 'columns')) : [];
+        $this->assertSame([], $keys('files'));
+        $this->assertNotContains('pipeline_id', $keys('pipelines_jobs'));
+        $this->assertNotContains('media_id', $keys('medias_pivot'));
+    }
+
+    #[Test]
     public function the_upgrade_resumes_in_batches_and_changes_nothing_the_second_time(): void
     {
         $this->create1xDatabase();
