@@ -25,6 +25,8 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 - The Composer archive leaves out `tests/` (7.7 MB of fixtures), `docs/`, `.github/` and the repository's tool configs: an installation gets `src/`, `config/`, `database/`, `dist/`, `stubs/`, `rector.php`, the README and the CHANGELOG. CI checks the archive's top-level entries (#188).
 
+- `mediatheque:upgrade --check --references` prints the paths of the references as `--reference-path` takes them (`pages.data.gallery.*`), so they can be passed back to it, and the messages of `mediatheque:install` and `mediatheque:upgrade` point to the upgrade guide on GitHub, now that the Composer archive has no `docs/` (#195, #188).
+
 ### Fixed
 
 - `mediatheque:upgrade --references` refuses a column that a model of `app/Models` casts with `laravel-json-data`'s `JsonDataCast`, unless `--accept-json-data-columns` is passed, and, when `laravel-json-data` is installed, points to `json-data:rewrite-references` for the others. The upgrade guide sends projects on `laravel-folklore` and `laravel-json-data` to their own tools, which keep the `medias://` references their front ends read, instead of rewriting them with `--references` (#189).
