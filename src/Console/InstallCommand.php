@@ -3,6 +3,7 @@
 namespace Folklore\Mediatheque\Console;
 
 use Folklore\Mediatheque\Exceptions\InvalidConfig;
+use Folklore\Mediatheque\Support\Docs;
 use Folklore\Mediatheque\Support\MediathequeConfig;
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
@@ -39,7 +40,7 @@ class InstallCommand extends Command
         $upgrade = (bool) $this->option('upgrade');
 
         if (! $upgrade && $this->hasTablesOf1x($config)) {
-            $this->components->error('The mediatheque 1.x tables exist: run `php artisan mediatheque:install --upgrade` to convert them (docs/upgrade.md).');
+            $this->components->error('The mediatheque 1.x tables exist: run `php artisan mediatheque:install --upgrade` to convert them ('.Docs::UPGRADE.').');
 
             return self::FAILURE;
         }

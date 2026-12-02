@@ -59,6 +59,16 @@ class MediathequeConfigTest extends TestCase
     }
 
     #[Test]
+    public function url_imports_and_generated_urls_have_distinct_keys(): void
+    {
+        config(['mediatheque.ingest.downloads.hosts' => ['cdn.example.com'], 'mediatheque.urls.temporary_ttl' => 900]);
+
+        $this->assertSame(['cdn.example.com'], $this->reader()->urlPolicy()->hosts);
+        $this->assertSame(900, $this->reader()->temporaryTtl());
+        $this->assertNull(config('mediatheque.ingest.urls'));
+    }
+
+    #[Test]
     public function the_application_registers_operations_of_the_ffmpeg_transcoder(): void
     {
         config(['mediatheque.transcoders.ffmpeg.operations' => ['app.trim' => TrimOperation::class, 'app.audio-mix_2' => TrimOperation::class]]);

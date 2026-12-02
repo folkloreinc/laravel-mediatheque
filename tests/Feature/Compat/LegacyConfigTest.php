@@ -6,6 +6,7 @@ use Folklore\Mediatheque\Compat\LegacyConfig;
 use Folklore\Mediatheque\Compat\V1Defaults;
 use Folklore\Mediatheque\Models\Media;
 use Folklore\Mediatheque\Support\ConfigMerger;
+use Folklore\Mediatheque\Support\Docs;
 use Folklore\Mediatheque\Support\MediathequeConfig;
 use Folklore\Mediatheque\Tests\TestCase;
 use Illuminate\Foundation\Application;
@@ -84,7 +85,7 @@ class LegacyConfigTest extends TestCase
         // The `cloud` source of the defaults becomes a disk; `public` is one already
         $this->assertSame(['cloud'], array_keys($conversion->disks));
         $this->assertSame(storage_path('app/public'), Arr::get($conversion->disks, 'cloud.root'));
-        $this->assertContains('2.0 has no upload routes: take files in your own routes and call Mediatheque::ingest() (docs/upgrade.md).', $conversion->notices);
+        $this->assertContains('2.0 has no upload routes: take files in your own routes and call Mediatheque::ingest() ('.Docs::UPGRADE.').', $conversion->notices);
 
         $this->read($conversion->config)->validate();
     }

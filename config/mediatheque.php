@@ -105,7 +105,7 @@ return [
         // addresses, checked after resolving the host and pinned for the
         // connection, and stops once the file is larger than `max_size` or
         // than the largest `max_size` of the types, whichever is smaller
-        'urls' => [
+        'downloads' => [
             // The hosts files may be downloaded from, with their subdomains,
             // such as ['cdn.example.com']; null for any public host. A list
             // passed to Source::url() replaces it for that call. Private
@@ -350,6 +350,12 @@ return [
     */
     'urls' => [
         'temporary_ttl' => 3600,
+
+        // Signers of CDNs that sign their own URLs, by disk: a class that
+        // implements Folklore\Mediatheque\Contracts\UrlSigner, resolved from
+        // the container. The temporary URLs of the disk's files are then its
+        // `url` (the CDN) signed by it, instead of the disk's own signature
+        'signers' => [],
     ],
 
     /*

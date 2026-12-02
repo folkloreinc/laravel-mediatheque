@@ -216,7 +216,7 @@ class UrlIngestTest extends DatabaseTestCase
     #[DataProvider('otherSchemes')]
     public function only_http_and_https_urls_are_downloaded(string $url): void
     {
-        config(['mediatheque.ingest.urls.allow_http' => true]);
+        config(['mediatheque.ingest.downloads.allow_http' => true]);
         Http::fake();
 
         // Source::url() refuses them, and so does the guard, which also
@@ -283,7 +283,7 @@ class UrlIngestTest extends DatabaseTestCase
     #[Test]
     public function http_is_allowed_by_the_config(): void
     {
-        config(['mediatheque.ingest.urls.allow_http' => true]);
+        config(['mediatheque.ingest.downloads.allow_http' => true]);
         Http::fake(['http://cdn.example.com/*' => fn () => Http::response($this->video())]);
 
         $this->assertSame('video', Mediatheque::ingest(Source::url('http://cdn.example.com/clip.mp4'))->type());
@@ -296,7 +296,7 @@ class UrlIngestTest extends DatabaseTestCase
     #[Test]
     public function a_list_of_hosts_in_the_config_allows_them_and_their_subdomains(): void
     {
-        config(['mediatheque.ingest.urls.hosts' => ['cdn.example.com']]);
+        config(['mediatheque.ingest.downloads.hosts' => ['cdn.example.com']]);
         Http::fake(['*' => fn () => Http::response($this->video())]);
 
         $this->assertSame('video', Mediatheque::ingest(Source::url('https://cdn.example.com/clip.mp4'))->type());
@@ -318,7 +318,7 @@ class UrlIngestTest extends DatabaseTestCase
     #[Test]
     public function the_hosts_of_a_call_replace_the_config(): void
     {
-        config(['mediatheque.ingest.urls.hosts' => ['cdn.example.com']]);
+        config(['mediatheque.ingest.downloads.hosts' => ['cdn.example.com']]);
         Http::fake(['*' => fn () => Http::response($this->video())]);
 
         $this->assertSame('video', Mediatheque::ingest(Source::url('https://other.example.org/clip.mp4', hosts: ['example.org']))->type());
@@ -401,7 +401,7 @@ class UrlIngestTest extends DatabaseTestCase
     #[Test]
     public function redirects_can_be_turned_off(): void
     {
-        config(['mediatheque.ingest.urls.redirects' => 0]);
+        config(['mediatheque.ingest.downloads.redirects' => 0]);
         Http::fake([
             'https://cdn.example.com/clip.mp4' => Http::response('', 302, ['Location' => 'https://files.cdn.example.com/clip.mp4']),
         ]);
@@ -623,7 +623,7 @@ class UrlIngestTest extends DatabaseTestCase
     #[Test]
     public function url_imports_have_their_own_size_limit(): void
     {
-        config(['mediatheque.ingest.urls.max_size' => '1K']);
+        config(['mediatheque.ingest.downloads.max_size' => '1K']);
         Http::fake(['*' => fn () => Http::response($this->video())]);
 
         $exception = $this->assertRejected(RejectionReason::TooLarge, Source::url('https://cdn.example.com/clip.mp4'));
@@ -634,7 +634,7 @@ class UrlIngestTest extends DatabaseTestCase
     public function the_smaller_of_the_url_limit_and_the_types_applies(): void
     {
         config([
-            'mediatheque.ingest.urls.max_size' => 100000,
+            'mediatheque.ingest.downloads.max_size' => 100000,
             'mediatheque.ingest.max_size' => 1000,
             'mediatheque.types' => ['video' => ['mimes' => ['video/*'], 'max_size' => 2000]],
         ]);
@@ -649,7 +649,7 @@ class UrlIngestTest extends DatabaseTestCase
     {
         config([
             'mediatheque.ingest.max_size' => null,
-            'mediatheque.ingest.urls.max_size' => 1000,
+            'mediatheque.ingest.downloads.max_size' => 1000,
         ]);
         Http::fake(['*' => fn () => Http::response($this->video())]);
 
@@ -666,7 +666,7 @@ class UrlIngestTest extends DatabaseTestCase
     #[Test]
     public function an_invalid_url_limit_is_refused(): void
     {
-        config(['mediatheque.ingest.urls.max_size' => 'a lot']);
+        config(['mediatheque.ingest.downloads.max_size' => 'a lot']);
 
         $this->expectException(InvalidConfig::class);
         app(MediathequeConfig::class)->urlPolicy();

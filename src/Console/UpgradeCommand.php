@@ -4,7 +4,9 @@ namespace Folklore\Mediatheque\Console;
 
 use Folklore\Mediatheque\Compat\ConfigConversion;
 use Folklore\Mediatheque\Compat\LegacyConfig;
+use Folklore\Mediatheque\Support\Docs;
 use Folklore\Mediatheque\Support\MediathequeConfig;
+use Folklore\Mediatheque\Support\OwnerlessUsages;
 use Folklore\Mediatheque\Upgrade\Converter;
 use Folklore\Mediatheque\Upgrade\Inspector;
 use Folklore\Mediatheque\Upgrade\JsonDataColumns;
@@ -23,7 +25,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * - `--check` lists what the upgrade would remove, can't convert, or leaves
  *   to the application, and changes nothing;
  * - without an option, it converts the data, in resumable batches, then
- *   removes orphan rows and adds the foreign keys;
+ *   removes orphan rows and the usages of models that no longer exist, and
+ *   adds the foreign keys;
  * - `--config` rewrites a 1.x `config/mediatheque.php` in the 2.0 shape,
  *   with only the application's overrides;
  * - `--cleanup` drops the 1.x `metadatas` table once the data is converted;
@@ -44,6 +47,8 @@ class UpgradeCommand extends Command
                             {--file-morph=* : Another morph type that 1.x rows use for files}
                             {--references=* : A JSON column (table.column) whose references to media by id (media://12) are rewritten to their uid}
                             {--reference-key=* : The schemes of those references (default: media and medias)}
+                            {--reference-path=* : Only rewrite the references of a --references column at these paths (table.column.blocks.*.media)}
+                            {--accept-missing-owner-type=* : A morph type whose usages are removed even when none of its models exists}
                             {--accept-unknown-morphs : Convert although metadata of morph types neither media nor files would not be copied}
                             {--accept-json-data-columns : Rewrite --references in columns that a model casts with laravel-json-data\'s JsonDataCast}
                             {--force : Run without asking for confirmation}';
@@ -59,7 +64,7 @@ class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
-        if (($this->option('config') || $this->option('cleanup')) && $this->strings('references') !== []) {
+        if (($this->option('config') || $this->option('cleanup')) && ($this->strings('references') !== [] || $this->strings('reference-path') !== [])) {
             $this->components->error('--references runs with --check or the conversion.');
 
             return self::FAILURE;
@@ -84,7 +89,7 @@ class UpgradeCommand extends Command
         }
 
         if ($this->option('check')) {
-            return $this->check($tables, $config, $files, $references);
+            return $this->check($tables, $config, $files, $references, new OwnerlessUsages($tables->db, $tables->table('medias_pivot'), $batch));
         }
 
         $converter = new Converter($tables, $config, $batch);
@@ -111,7 +116,7 @@ class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
-        return $this->convert($converter, $tables, $references);
+        return $this->convert($converter, $tables, $references, new OwnerlessUsages($tables->db, $tables->table('medias_pivot'), $batch));
     }
 
     /**
@@ -119,7 +124,7 @@ class UpgradeCommand extends Command
      * be rewritten.
      *
      * @param  int<1, max>  $batch
-     * @return array{0: ReferenceRewriter, 1: list<array{0: string, 1: string}>}|null
+     * @return array{0: ReferenceRewriter, 1: list<array{0: string, 1: string, 2: list<string>|null}>}|null
      */
     private function references(LegacyTables $tables, int $batch): ?array
     {
@@ -138,7 +143,48 @@ class UpgradeCommand extends Command
             $columns[] = $column;
         }
 
-        return $this->withoutJsonDataColumns($columns) ? [$rewriter, $columns] : null;
+        $paths = $this->referencePaths($columns);
+        if ($paths === null) {
+            return null;
+        }
+
+        return $this->withoutJsonDataColumns($columns)
+            ? [$rewriter, array_map(fn (array $column) => [$column[0], $column[1], $paths[$column[0].'.'.$column[1]] ?? null], $columns)]
+            : null;
+    }
+
+    /**
+     * A path in a column, as `--reference-path` takes it.
+     */
+    private function referencePath(string $table, string $column, string $path): string
+    {
+        return $table.'.'.$column.($path === '' ? '' : '.'.$path);
+    }
+
+    /**
+     * The path patterns of `--reference-path` by `table.column`, or null when
+     * one doesn't name a column of `--references` (#195).
+     *
+     * @param  list<array{0: string, 1: string}>  $columns
+     * @return array<string, list<string>>|null
+     */
+    private function referencePaths(array $columns): ?array
+    {
+        $names = array_map(fn (array $column) => $column[0].'.'.$column[1], $columns);
+        $paths = [];
+
+        foreach (array_unique($this->strings('reference-path')) as $option) {
+            $path = ReferenceRewriter::parsePath($option);
+            if ($path === null || ! in_array($path[0].'.'.$path[1], $names, true)) {
+                $this->components->error(sprintf('--reference-path takes a column of --references and a path in it, as table.column.blocks.*.media: "%s" isn\'t one.', $option));
+
+                return null;
+            }
+
+            $paths[$path[0].'.'.$path[1]][] = $path[2];
+        }
+
+        return $paths;
     }
 
     /**
@@ -180,7 +226,7 @@ class UpgradeCommand extends Command
     }
 
     /**
-     * @param  array{0: ReferenceRewriter, 1: list<array{0: string, 1: string}>}  $references
+     * @param  array{0: ReferenceRewriter, 1: list<array{0: string, 1: string, 2: list<string>|null}>}  $references
      */
     private function rewriteReferences(array $references, bool $check): void
     {
@@ -192,9 +238,18 @@ class UpgradeCommand extends Command
         $this->newLine();
         $this->components->info($check ? 'References to media by id, rewritten to their uid by the conversion' : 'References to media by id, rewritten to their uid');
 
-        foreach ($columns as [$table, $column]) {
-            $count = $check ? $rewriter->inspect($table, $column) : $rewriter->rewrite($table, $column);
+        foreach ($columns as [$table, $column, $paths]) {
+            $count = $check ? $rewriter->inspect($table, $column, $paths) : $rewriter->rewrite($table, $column, $paths);
             $this->components->twoColumnDetail($table.'.'.$column, sprintf('%d references in %d rows%s', $count->references, $count->rows, $check ? '' : ' rewritten'));
+            // The paths, to compare with what the application declares
+            if ($check) {
+                foreach ($count->paths as $path => $references) {
+                    $this->components->twoColumnDetail('  '.$this->referencePath($table, $column, $path), (string) $references);
+                }
+            }
+            if ($count->outside !== []) {
+                $this->components->warn(sprintf('%s.%s has references outside --reference-path, left as they are: %s', $table, $column, implode(', ', array_map(fn (string $path, int $references) => sprintf('%s (%d)', $this->referencePath($table, $column, $path), $references), array_keys($count->outside), $count->outside))));
+            }
             if ($count->missing !== []) {
                 $this->components->warn(sprintf('%s.%s refers to media that don\'t exist, left as they are: %s', $table, $column, implode(', ', $count->missing)));
             }
@@ -202,9 +257,9 @@ class UpgradeCommand extends Command
     }
 
     /**
-     * @param  array{0: ReferenceRewriter, 1: list<array{0: string, 1: string}>}  $references
+     * @param  array{0: ReferenceRewriter, 1: list<array{0: string, 1: string, 2: list<string>|null}>}  $references
      */
-    private function check(LegacyTables $tables, MediathequeConfig $config, Filesystem $files, array $references): int
+    private function check(LegacyTables $tables, MediathequeConfig $config, Filesystem $files, array $references, OwnerlessUsages $usages): int
     {
         $this->rewriteReferences($references, true);
 
@@ -218,13 +273,16 @@ class UpgradeCommand extends Command
             $this->components->warn($conflict);
         }
 
-        if ($report->isClean()) {
+        $ownerless = $usages->inspect();
+
+        if ($report->isClean() && $ownerless['missing'] === [] && $ownerless['unverifiable'] === [] && $ownerless['unresolved'] === []) {
             $this->components->info($conflicts === [] ? 'Nothing to remove, and nothing the upgrade can\'t convert.' : 'Nothing to remove in the database, and nothing the upgrade can\'t convert.');
 
             return self::SUCCESS;
         }
 
         $this->section('Orphan rows, removed by the upgrade (they block the foreign keys)', array_filter($report->orphans));
+        $this->ownerlessUsages($ownerless, true);
 
         foreach ($report->unknownMorphTypes as $table => $types) {
             $this->section(sprintf('Rows of %s on models that are neither media nor files, not converted: pass their type with --media-morph or --file-morph if they are', $tables->table($table)), $types);
@@ -260,9 +318,9 @@ class UpgradeCommand extends Command
     }
 
     /**
-     * @param  array{0: ReferenceRewriter, 1: list<array{0: string, 1: string}>}  $references
+     * @param  array{0: ReferenceRewriter, 1: list<array{0: string, 1: string, 2: list<string>|null}>}  $references
      */
-    private function convert(Converter $converter, LegacyTables $tables, array $references): int
+    private function convert(Converter $converter, LegacyTables $tables, array $references, OwnerlessUsages $usages): int
     {
         $this->components->twoColumnDetail('Files without a source: the default source', $converter->fillSources().' given "'.$tables->defaultSource().'"');
         $this->components->twoColumnDetail('Files: media, handles and metadata', $converter->convertFiles().' converted');
@@ -272,6 +330,7 @@ class UpgradeCommand extends Command
         foreach ($converter->removeOrphans() as $table => $count) {
             $this->components->twoColumnDetail('Orphan rows of '.$table, $count.' removed');
         }
+        $this->ownerlessUsages($usages->remove($this->strings('accept-missing-owner-type')), false);
 
         $keys = $converter->addForeignKeys();
         $this->components->twoColumnDetail('Foreign keys', $keys !== [] ? implode(', ', $keys) : 'added already');
@@ -379,7 +438,7 @@ class UpgradeCommand extends Command
         }
 
         if ($conversion->unmappedOptions !== []) {
-            $this->components->warn(sprintf('These options of 1.x jobs have no 2.0 option, and are dropped: %s. Check the renditions of the rewritten file (docs/upgrade.md).', implode(', ', $conversion->unmappedOptions)));
+            $this->components->warn(sprintf('These options of 1.x jobs have no 2.0 option, and are dropped: %s. Check the renditions of the rewritten file (%s).', implode(', ', $conversion->unmappedOptions), Docs::UPGRADE));
         }
 
         $unread = array_values(array_diff($file->variables, $conversion->env));
@@ -437,6 +496,46 @@ class UpgradeCommand extends Command
         $config = $files->exists($path) ? require $path : null;
 
         return is_array($config) && LegacyConfig::isLegacy($config) ? $config : null;
+    }
+
+    /**
+     * The usages of models that no longer exist, which 1.x `HasMedias` kept
+     * (#149): they would keep their media in use for ever. By morph type,
+     * out of the type's rows, so a type whose class no longer holds the
+     * models that wrote them stands out.
+     *
+     * @param  array{missing: array<string, int>, rows: array<string, int>, refused: list<string>, unverifiable: array<string, int>, unresolved: array<string, int>}  $usages
+     */
+    private function ownerlessUsages(array $usages, bool $check): void
+    {
+        if ($check && $usages['missing'] !== []) {
+            $this->newLine();
+            $this->components->warn('Usages of models that no longer exist: they keep their media in use, and the upgrade removes them, except those of a type none of whose models exists');
+        }
+
+        foreach ($usages['missing'] as $type => $count) {
+            $of = sprintf('%d of %d rows', $count, $usages['rows'][$type] ?? $count);
+            $refused = in_array($type, $usages['refused'], true);
+            $this->components->twoColumnDetail(
+                $check ? $type : 'Usages of '.$type.' whose model no longer exists',
+                match (true) {
+                    $refused => ($check ? $of.', left' : 'left').': --accept-missing-owner-type='.$type,
+                    $check => $of,
+                    default => $of.' removed',
+                },
+            );
+        }
+
+        if (! $check && $usages['missing'] === []) {
+            $this->components->twoColumnDetail('Usages of models that no longer exist', '0 removed');
+        }
+
+        if ($usages['refused'] !== []) {
+            $this->components->warn('No model exists for any usage of '.implode(', ', $usages['refused']).': check that the type still names the models that wrote them (a morph alias given to another model, a key that changed), then pass --accept-missing-owner-type with it to remove them.');
+        }
+
+        $this->section('Usages whose ids the model\'s key can\'t hold (the type may name another model now), left as they are', $usages['unverifiable'], 'rows');
+        $this->section('Usages of morph types that are no model, left as they are: delete their rows of medias_pivot yourself if their models are gone', $usages['unresolved'], 'rows');
     }
 
     /**

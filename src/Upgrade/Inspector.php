@@ -237,7 +237,7 @@ final readonly class Inspector
     /**
      * The handles of files that break the 2.0 rule once `thumbnails.0` is
      * split, with the number of files. A file without a handle is listed
-     * under an empty one.
+     * under an empty one. The files the upgrade removes are left out.
      *
      * @return array<string, int>
      */
@@ -260,6 +260,10 @@ final readonly class Inspector
             // Converted already
             $query->whereNull('f.index');
         }
+
+        // The upgrade removes the files that nothing attaches: they are
+        // listed as orphans, not as handles to fix (#179)
+        $query->whereNotIn('f.id', $this->unattachedFiles()->select('f.id'));
 
         $invalid = [];
         foreach ($query->get() as $row) {

@@ -115,6 +115,22 @@ class S3DiskUrlGeneratorTest extends DatabaseTestCase
         $this->assertStringContainsString('X-Amz-Signature=', $url);
     }
 
+    /**
+     * The contract test freezes the clock in the past, and S3 signs with the
+     * real clock: there, its URLs have a negative lifetime, so the
+     * configured one is checked here, on the real clock.
+     */
+    #[Test]
+    public function a_private_file_s_url_lives_for_the_configured_lifetime(): void
+    {
+        $private = $this->createMedia(['visibility' => Visibility::Private]);
+        $file = $this->createFile($private, 'original', ['source' => 'spaces-cdn', 'path' => 'video/private.mp4']);
+
+        $url = $this->signWithinOneSecond(fn (): string => (string) $file->url());
+
+        $this->assertStringContainsString('X-Amz-Expires=900&', $url);
+    }
+
     #[Test]
     public function a_download_url_asks_for_an_attachment_with_its_name_in_utf8_and_in_ascii(): void
     {

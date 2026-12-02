@@ -7,6 +7,7 @@ use Folklore\Mediatheque\Enums\PipelineStatus;
 use Folklore\Mediatheque\Jobs\DeleteRunFiles;
 use Folklore\Mediatheque\Support\MediathequeConfig;
 use Folklore\Mediatheque\Support\Models;
+use Folklore\Mediatheque\Support\OwnerlessUsages;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Database\Eloquent\Collection;
@@ -23,7 +24,10 @@ use Symfony\Component\Console\Attribute\AsCommand;
  *   soft-deleted, so none of them is in use;
  * - runs that ended more than `prune.runs_after_days` ago are deleted with
  *   their renditions, except each media's last run of each pipeline, so a
- *   media's history always shows why it is in its current state.
+ *   media's history always shows why it is in its current state;
+ * - with `--usages`, the usages of models that no longer exist (rows that
+ *   an import or a raw delete left, #149), which would keep their media in
+ *   use for ever.
  *
  * The application schedules it. Running it again deletes nothing more.
  */
@@ -33,6 +37,8 @@ class PruneCommand extends Command
     private const int BATCH = 200;
 
     protected $signature = 'mediatheque:prune
+                            {--usages : Also delete the usages of models that no longer exist}
+                            {--accept-missing-owner-type=* : With --usages, a morph type whose usages are deleted even when none of its models exists}
                             {--dry-run : List what would be deleted, and delete nothing}';
 
     protected $description = 'Force-delete media deleted long ago, and delete old pipeline runs';
@@ -55,6 +61,25 @@ class PruneCommand extends Command
             $verb.' runs ended more than '.($runDays ?? '—').' days ago',
             $runs === null ? 'off' : (string) $runs,
         );
+
+        if ($this->option('usages')) {
+            $accepted = array_values(array_filter((array) $this->option('accept-missing-owner-type'), 'is_string'));
+            $usages = $dryRun ? OwnerlessUsages::make(self::BATCH)->inspect() : OwnerlessUsages::make(self::BATCH)->remove($accepted);
+            $refused = array_values(array_diff($usages['refused'], $accepted));
+            $this->components->twoColumnDetail($verb.' usages of models that no longer exist', (string) array_sum(array_diff_key($usages['missing'], array_flip($refused))));
+            foreach ($usages['missing'] as $type => $count) {
+                $this->components->twoColumnDetail('  '.$type, sprintf('%d of %d rows', $count, $usages['rows'][$type] ?? $count).(in_array($type, $refused, true) ? ', left' : ''));
+            }
+            if ($refused !== []) {
+                $this->components->warn(sprintf('No model exists for any usage of %s: they are left. Check that the type still names the models that wrote them, then pass --accept-missing-owner-type with it.', implode(', ', $refused)));
+            }
+            foreach ($usages['unverifiable'] as $type => $count) {
+                $this->components->warn(sprintf('%d usages of %s have ids its key can\'t hold: they are left.', $count, $type));
+            }
+            foreach ($usages['unresolved'] as $type => $count) {
+                $this->components->warn(sprintf('%d usages of %s, which is no model, are left.', $count, $type));
+            }
+        }
 
         return self::SUCCESS;
     }

@@ -12,6 +12,7 @@ use Folklore\Mediatheque\Models\PipelineJob;
 use Folklore\Mediatheque\Models\PipelineRun;
 use Folklore\Mediatheque\Tests\Concerns\CreatesMedia;
 use Folklore\Mediatheque\Tests\DatabaseTestCase;
+use Folklore\Mediatheque\Tests\Support\Page;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -269,5 +270,25 @@ class PruneCommandTest extends DatabaseTestCase
 
         $this->assertNull(Media::withTrashed()->find($media->id));
         $this->assertSame(2, PipelineRun::query()->where('pipelinable_id', $kept->id)->count());
+    }
+
+    #[Test]
+    public function the_usages_option_deletes_the_usages_of_models_that_no_longer_exist(): void
+    {
+        $media = $this->createMedia();
+        $page = Page::query()->create(['title' => 'Page']);
+        $page->attachMedia($media, 'cover');
+        // Written by an import, or left by a raw delete
+        DB::table('mediatheque_medias_pivot')->insert(['media_id' => $media->id, 'morphable_type' => $page->getMorphClass(), 'morphable_id' => 999, 'handle' => 'cover', 'order' => 0]);
+
+        $this->prune()->assertSuccessful();
+        $this->assertSame(2, DB::table('mediatheque_medias_pivot')->count(), 'Only with --usages.');
+
+        $this->prune(['--usages' => true, '--dry-run' => true])->expectsOutputToContain('Would delete usages of models that no longer exist')->assertSuccessful();
+        $this->assertSame(2, DB::table('mediatheque_medias_pivot')->count());
+
+        $this->prune(['--usages' => true])->expectsOutputToContain('Deleted usages of models that no longer exist')->assertSuccessful();
+        $this->assertSame([$page->id], DB::table('mediatheque_medias_pivot')->pluck('morphable_id')->all());
+        $this->assertTrue($media->isUsed());
     }
 }

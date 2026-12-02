@@ -2,6 +2,7 @@
 
 namespace Folklore\Mediatheque\Support;
 
+use Folklore\Mediatheque\Contracts\UrlSigner;
 use Folklore\Mediatheque\Enums\Visibility;
 use Folklore\Mediatheque\Exceptions\InvalidConfig;
 use Folklore\Mediatheque\Exceptions\InvalidPipeline;
@@ -141,23 +142,23 @@ final class MediathequeConfig
     }
 
     /**
-     * What URL imports may download (`ingest.urls`, docs/decisions/0032).
+     * What URL imports may download (`ingest.downloads`, docs/decisions/0032).
      */
     public function urlPolicy(): UrlPolicy
     {
-        $hosts = $this->config->get('mediatheque.ingest.urls.hosts');
+        $hosts = $this->config->get('mediatheque.ingest.downloads.hosts');
         if ($hosts !== null && (! is_array($hosts) || ! array_is_list($hosts) || array_filter($hosts, fn (mixed $host) => ! is_string($host) || $host === '') !== [])) {
-            throw InvalidConfig::at('ingest.urls.hosts', 'expected a list of host names, or null for any public host');
+            throw InvalidConfig::at('ingest.downloads.hosts', 'expected a list of host names, or null for any public host');
         }
 
-        $allowHttp = $this->config->get('mediatheque.ingest.urls.allow_http', false);
+        $allowHttp = $this->config->get('mediatheque.ingest.downloads.allow_http', false);
         if (! is_bool($allowHttp)) {
-            throw InvalidConfig::at('ingest.urls.allow_http', 'expected true or false');
+            throw InvalidConfig::at('ingest.downloads.allow_http', 'expected true or false');
         }
 
-        $redirects = $this->config->get('mediatheque.ingest.urls.redirects', 3);
+        $redirects = $this->config->get('mediatheque.ingest.downloads.redirects', 3);
         if (! is_int($redirects) || $redirects < 0) {
-            throw InvalidConfig::at('ingest.urls.redirects', 'expected 0 or a positive integer');
+            throw InvalidConfig::at('ingest.downloads.redirects', 'expected 0 or a positive integer');
         }
 
         /** @var list<string>|null $hosts */
@@ -165,9 +166,9 @@ final class MediathequeConfig
             hosts: $hosts,
             allowHttp: $allowHttp,
             redirects: $redirects,
-            timeout: $this->positiveInt('ingest.urls.timeout', 120),
-            connectTimeout: $this->positiveInt('ingest.urls.connect_timeout', 10),
-            maxSize: self::size('ingest.urls.max_size', $this->config->get('mediatheque.ingest.urls.max_size', UrlPolicy::MAX_SIZE)),
+            timeout: $this->positiveInt('ingest.downloads.timeout', 120),
+            connectTimeout: $this->positiveInt('ingest.downloads.connect_timeout', 10),
+            maxSize: self::size('ingest.downloads.max_size', $this->config->get('mediatheque.ingest.downloads.max_size', UrlPolicy::MAX_SIZE)),
         );
     }
 
@@ -352,6 +353,42 @@ final class MediathequeConfig
     }
 
     /**
+     * The class of the `UrlSigner` set for a disk in `urls.signers` (#129),
+     * or null when the disk signs its own URLs.
+     *
+     * @return class-string<UrlSigner>|null
+     */
+    public function urlSigner(string $disk): ?string
+    {
+        return $this->urlSigners()[$disk] ?? null;
+    }
+
+    /**
+     * @return array<string, class-string<UrlSigner>>
+     */
+    private function urlSigners(): array
+    {
+        $signers = $this->config->get('mediatheque.urls.signers', []);
+        if ($signers === null) {
+            return [];
+        }
+
+        if (! is_array($signers)) {
+            throw InvalidConfig::at('urls.signers', 'expected an array of UrlSigner classes keyed by disk');
+        }
+
+        $classes = [];
+        foreach ($signers as $disk => $class) {
+            if (! is_string($disk) || ! is_string($class) || ! is_subclass_of($class, UrlSigner::class)) {
+                throw InvalidConfig::at('urls.signers', 'expected an array of classes that implement '.UrlSigner::class.', keyed by disk');
+            }
+            $classes[$disk] = $class;
+        }
+
+        return $classes;
+    }
+
+    /**
      * The types, in the order of the config: detection picks the first that
      * accepts a mime.
      *
@@ -497,6 +534,7 @@ final class MediathequeConfig
         $this->runPathFormat();
         $this->maxSize();
         $this->temporaryTtl();
+        $this->urlSigners();
         $this->binary('ffmpeg');
         $this->binary('ffprobe');
         $this->ffmpegOperations();
