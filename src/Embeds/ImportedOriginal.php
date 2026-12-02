@@ -29,6 +29,8 @@ final class ImportedOriginal
     public function handle(PipelineCompleted $event): void
     {
         $run = $event->run;
+        // The fake's runs (InMemoryRecorder) import nothing; the package's are
+        // its model, which the provider checked when it booted
         $import = $run instanceof PipelineRun ? $run->embedImport() : null;
         if ($import === null || $import['mode'] !== ImportMode::ReplaceOriginal->value) {
             return;

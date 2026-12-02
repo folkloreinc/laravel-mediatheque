@@ -24,7 +24,6 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Date;
-use InvalidArgumentException;
 use Throwable;
 
 /**
@@ -180,7 +179,7 @@ class ProbeMedia implements ShouldQueue
             ->latest('id')
             ->first();
 
-        return $open instanceof PipelineRun ? $open : null;
+        return $open;
     }
 
     private function createRun(Model&Media $media, PathFormatter $paths): PipelineRun
@@ -189,9 +188,6 @@ class ProbeMedia implements ShouldQueue
         $uid = Uid::generate(PipelineRun::UID_PREFIX);
 
         $run = Models::pipelineRun()::query()->getModel()->newInstance();
-        if (! $run instanceof PipelineRun) {
-            throw new InvalidArgumentException('The pipeline run model must extend '.PipelineRun::class.'.');
-        }
 
         $run->forceFill([
             'uid' => $uid,

@@ -81,7 +81,7 @@ Existing media become `public` and `ready` (or `failed` if their last pipeline f
 | `$media->getUrl()` (the original's URL) | `$media->original()?->url()`; `$media->url()` is the main rendition's, else the original's | Deprecated proxy: the original's URL, as in 1.x |
 | `app(TypeFactory::class)->typeFromPath($path)->newModel()` | `Mediatheque::ingest($path)` | Deprecated proxy: `Contracts\Type\Factory`, over the 2.0 types |
 | `medias://{id}` references | `media://med_…` | `medias://` still resolves |
-| Contracts bound with `app()->bind()` | Models set in `config('mediatheque.models')` | A binding of the media or file contract is honored while the config names the package's model |
+| Contracts bound with `app()->bind()` | Models set in `config('mediatheque.models')` | A binding of the media or file contract is honored while the config names the package's model. The bound class must extend the package's model, as 1.x models did |
 | `Support\PipelineJob` subclasses, `Pipeline::fromJobs()` | Operations of the `ffmpeg` transcoder in `transcoders.ffmpeg.operations`, run with `Mediatheque::runPipeline(…, options: […])` | Manual (see below) |
 | `Route::mediatheque()` loaded by default | No upload routes: the application takes files and calls `ingest()` | — |
 | `media()` helper | `Mediatheque::ingest()` | Removed |

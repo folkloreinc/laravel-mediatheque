@@ -8,6 +8,7 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 ### Breaking changes
 
+- The four `models.*` must be the package's models or extend them: the provider checks them once the application has booted, after the 1.x bindings, and throws an `InvalidConfig` that names the key and the class to extend. An Eloquent model that only implemented the contract was accepted before, then failed or was skipped silently where the package reads the model's relations and internal methods. Extend the package's model instead. `Models::media()` and the others, and the models' relations (`mediaFiles()`, `pipelineRuns()`, `pipelineJobs()`…), are typed with the package's models rather than their contracts (#181).
 - `UrlSigner::sign()` takes a third parameter, `?string $contentDisposition = null`: the `Content-Disposition` header of a temporary URL that downloads its file. A signer written for an earlier alpha adds it to its signature; one whose CDN can't set the header ignores it (#129).
 
 ### Added

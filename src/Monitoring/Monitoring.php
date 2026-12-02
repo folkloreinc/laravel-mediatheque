@@ -6,12 +6,14 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Folklore\Mediatheque\Contracts\Models\File as FileContract;
 use Folklore\Mediatheque\Contracts\Models\Media as MediaContract;
-use Folklore\Mediatheque\Contracts\Models\PipelineJob as PipelineJobContract;
 use Folklore\Mediatheque\Contracts\Models\PipelineRun as PipelineRunContract;
 use Folklore\Mediatheque\Enums\JobStatus;
 use Folklore\Mediatheque\Enums\MediaStatus;
 use Folklore\Mediatheque\Enums\PipelineStatus;
 use Folklore\Mediatheque\Enums\TranscoderErrorCode;
+use Folklore\Mediatheque\Models\Media as PackageMedia;
+use Folklore\Mediatheque\Models\PipelineJob as PackagePipelineJob;
+use Folklore\Mediatheque\Models\PipelineRun as PackagePipelineRun;
 use Folklore\Mediatheque\Support\MediathequeConfig;
 use Folklore\Mediatheque\Support\Models;
 use Illuminate\Database\Eloquent\Builder;
@@ -287,7 +289,7 @@ class Monitoring
     }
 
     /**
-     * @return Builder<Model&MediaContract>
+     * @return Builder<PackageMedia>
      */
     private function mediaQuery(): Builder
     {
@@ -310,7 +312,7 @@ class Monitoring
     }
 
     /**
-     * @return Builder<Model&PipelineRunContract>
+     * @return Builder<PackagePipelineRun>
      */
     private function runQuery(): Builder
     {
@@ -324,7 +326,7 @@ class Monitoring
     }
 
     /**
-     * @return Builder<Model&PipelineJobContract>
+     * @return Builder<PackagePipelineJob>
      */
     private function jobQuery(): Builder
     {

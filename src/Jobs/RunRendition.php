@@ -156,7 +156,7 @@ class RunRendition implements ShouldQueue
     {
         $run = Models::pipelineRun()::query()->withoutGlobalScopes()->with('pipelineJobs')->find($this->runId);
 
-        if (! $run instanceof PipelineRun) {
+        if ($run === null) {
             return [null, null];
         }
 

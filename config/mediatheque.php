@@ -23,8 +23,9 @@ return [
     |--------------------------------------------------------------------------
     |
     | The Eloquent models the package uses. Extend them to add your own
-    | columns, scopes and relations, and set your classes here. Package code
-    | only depends on the contracts they implement.
+    | columns, scopes and relations, and set your classes here. Each must be
+    | the package's model or extend it: the application refuses to boot
+    | otherwise.
     |
     */
     'models' => [

@@ -39,20 +39,20 @@ final class MediathequeConfig
     }
 
     /**
-     * The model class set for a contract in `models`: an Eloquent model that
-     * implements it.
+     * The model class set in `models`: the package's model, or a model that
+     * extends it ([decisions/0014](../../docs/decisions/0014-run-outcomes-and-model-contracts.md)).
      *
-     * @template T of object
+     * @template T of Model
      *
-     * @param  class-string<T>  $contract
-     * @return class-string<Model&T>
+     * @param  class-string<T>  $base  The package's model
+     * @return class-string<T>
      */
-    public function model(string $key, string $contract): string
+    public function model(string $key, string $base): string
     {
         $class = $this->config->get('mediatheque.models.'.$key);
 
-        if (! is_string($class) || ! is_subclass_of($class, Model::class) || ! is_a($class, $contract, true)) {
-            throw InvalidConfig::at('models.'.$key, sprintf('expected an Eloquent model that implements %s', $contract));
+        if (! is_string($class) || ! is_a($class, $base, true)) {
+            throw InvalidConfig::at('models.'.$key, sprintf('expected %s or a model that extends it', $base));
         }
 
         return $class;
