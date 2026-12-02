@@ -169,7 +169,7 @@ class Media extends Model implements MediaContract
     }
 
     /**
-     * @return MorphMany<\Folklore\Mediatheque\Models\PipelineRun, $this>
+     * @return MorphMany<PipelineRun, $this>
      */
     public function pipelineRuns(): MorphMany
     {
