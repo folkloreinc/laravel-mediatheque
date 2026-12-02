@@ -426,10 +426,17 @@ $media->temporaryUrl(null, now()->addMinutes(30), download: 'clip.mp4');   // sa
 $media->file('h264')->url();
 ```
 
-- **Public:** the disk's URL. A CDN in front of the disk is its `url` option (`AWS_URL` on S3 disks): a Spaces CDN endpoint (`https://media.nyc3.cdn.digitaloceanspaces.com`), a CloudFront or Cloudflare domain. Public files are then served by the CDN, and their paths never change, so it can cache them. The temporary URL of a private file is signed by the disk itself, at its origin: a CDN would cache it, or can't check its signature. A CDN that signs its own URLs comes with a `UrlSigner` ([#129](https://github.com/folkloreinc/laravel-mediatheque/issues/129)).
+- **Public:** the disk's URL. A CDN in front of the disk is its `url` option (`AWS_URL` on S3 disks): a Spaces CDN endpoint (`https://media.nyc3.cdn.digitaloceanspaces.com`), a CloudFront or Cloudflare domain. Public files are then served by the CDN, and their paths never change, so it can cache them. The temporary URL of a private file is signed by the disk itself, at its origin: a CDN would cache it, or can't check its signature, unless the CDN signs its own URLs and the disk has a `UrlSigner` (below).
 - **Private:** `url()` returns a temporary URL with the configured lifetime (`urls.temporary_ttl`). Disks that support temporary URLs (S3) sign them themselves. A local disk signs them through Laravel's `serve` option (`'serve' => true` in the disk's config); without it, a private file on a local disk has no URL. The package has no streaming route of its own.
 - **Downloads:** a temporary URL can ask for the file to be saved rather than shown (`download: true`, or `download: 'clip.mp4'`), on the `UrlGenerator`, a file and a media. On a media, `true` is its name with the extension of the file it serves (`episode-1.mp4`), or the file's name when the media has none; on a file, the file's name. S3 and S3-compatible disks (DigitalOcean Spaces) answer it with `Content-Disposition: attachment`, the name in UTF-8 (`filename*`) and in ASCII (`filename`), as RFC 6266 describes. A local disk's signed route has no such option, so there the URL shows the file. A file's name is the uploaded file's for an original, and the name its transcoder wrote for a rendition (`h264.mp4`). A name given by the application must be a file name, without a directory or control characters ([#102](https://github.com/folkloreinc/laravel-mediatheque/issues/102)).
-- **CDN signing** goes through a `UrlSigner` contract, for CDNs that sign their own URLs.
+- **CDN signing** goes through a `UrlSigner` contract, for CDNs that sign their own URLs (CloudFront signed URLs, Bunny token authentication, a Cloudflare Worker): `urls.signers` sets a class that implements it for a disk, resolved from the container. The temporary URLs of that disk's files, private or public, are then the disk's public URL (its `url`, the CDN) signed by it, instead of the disk's own signature, whether or not the disk can sign URLs itself. Set the disk's `url` to the CDN: without one, the signer gets what the disk's `url()` gives, which on a local disk is a relative path (`/storage/…`). A download passes its `Content-Disposition` to the signer; a CDN that can't set it ignores it, and the URL shows the file. No signer ships with the package: the application writes the one for its CDN ([#129](https://github.com/folkloreinc/laravel-mediatheque/issues/129)).
+
+```php
+// config/mediatheque.php
+'urls' => [
+    'signers' => ['private-videos' => App\Media\CloudFrontSigner::class],
+],
+```
 - **Private HLS** needs signed segments: the playlist is rewritten through a signed route, or the CDN signs by token. This is planned for the beta, with the HLS rendition.
 
 ### Images and `laravel-image`
@@ -594,7 +601,8 @@ The fake stores files on fake disks, returns probe fixtures, and completes rendi
 - **Types and pipelines.** An application adds its own in the config, under `types` and `pipelines`, and removes a default one with `false`: `'paper' => ['mimes' => ['application/pdf'], 'pipeline' => 'document']`. A pipeline's renditions run the operations of its transcoder.
 - **Transcoders.** A driver implements `Contracts\Transcoder` and registers under a name with `TranscoderManager::extend()`, from a service provider: `app(TranscoderManager::class)->extend('cloud', fn (Container $app) => $app->make(CloudTranscoder::class))`. A pipeline names it in its `transcoder` key. `laravel-eclair` registers `eclair` this way.
 - **Probers and URLs.** The `Prober` and `UrlGenerator` contracts are bound in the container: an application binds its own implementation in a service provider, and the package resolves it everywhere.
-- **Planned.** URL signers for CDNs that sign their own URLs ([#129](https://github.com/folkloreinc/laravel-mediatheque/issues/129)), and `Mediatheque::extend*()` methods: which ones 2.0 has is decided before the release candidate ([roadmap](roadmap.md#parity-with-1x)). Disks are Laravel's: a source is a disk of `config/filesystems.php`.
+- **URL signers** for CDNs that sign their own URLs, by disk in `urls.signers` ([#129](https://github.com/folkloreinc/laravel-mediatheque/issues/129)).
+- **Planned.** `Mediatheque::extend*()` methods: which ones 2.0 has is decided before the release candidate ([roadmap](roadmap.md#parity-with-1x)). Disks are Laravel's: a source is a disk of `config/filesystems.php`.
 
 ## Commands
 

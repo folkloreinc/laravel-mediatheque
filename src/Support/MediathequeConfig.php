@@ -2,6 +2,7 @@
 
 namespace Folklore\Mediatheque\Support;
 
+use Folklore\Mediatheque\Contracts\UrlSigner;
 use Folklore\Mediatheque\Enums\Visibility;
 use Folklore\Mediatheque\Exceptions\InvalidConfig;
 use Folklore\Mediatheque\Exceptions\InvalidPipeline;
@@ -352,6 +353,42 @@ final class MediathequeConfig
     }
 
     /**
+     * The class of the `UrlSigner` set for a disk in `urls.signers` (#129),
+     * or null when the disk signs its own URLs.
+     *
+     * @return class-string<UrlSigner>|null
+     */
+    public function urlSigner(string $disk): ?string
+    {
+        return $this->urlSigners()[$disk] ?? null;
+    }
+
+    /**
+     * @return array<string, class-string<UrlSigner>>
+     */
+    private function urlSigners(): array
+    {
+        $signers = $this->config->get('mediatheque.urls.signers', []);
+        if ($signers === null) {
+            return [];
+        }
+
+        if (! is_array($signers)) {
+            throw InvalidConfig::at('urls.signers', 'expected an array of UrlSigner classes keyed by disk');
+        }
+
+        $classes = [];
+        foreach ($signers as $disk => $class) {
+            if (! is_string($disk) || ! is_string($class) || ! is_subclass_of($class, UrlSigner::class)) {
+                throw InvalidConfig::at('urls.signers', 'expected an array of classes that implement '.UrlSigner::class.', keyed by disk');
+            }
+            $classes[$disk] = $class;
+        }
+
+        return $classes;
+    }
+
+    /**
      * The types, in the order of the config: detection picks the first that
      * accepts a mime.
      *
@@ -497,6 +534,7 @@ final class MediathequeConfig
         $this->runPathFormat();
         $this->maxSize();
         $this->temporaryTtl();
+        $this->urlSigners();
         $this->binary('ffmpeg');
         $this->binary('ffprobe');
         $this->ffmpegOperations();

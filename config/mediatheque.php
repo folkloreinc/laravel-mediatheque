@@ -350,6 +350,12 @@ return [
     */
     'urls' => [
         'temporary_ttl' => 3600,
+
+        // Signers of CDNs that sign their own URLs, by disk: a class that
+        // implements Folklore\Mediatheque\Contracts\UrlSigner, resolved from
+        // the container. The temporary URLs of the disk's files are then its
+        // `url` (the CDN) signed by it, instead of the disk's own signature
+        'signers' => [],
     ],
 
     /*
