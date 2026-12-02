@@ -8,18 +8,20 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 ### Added
 
-- `ingest()` accepts `Source::url()`: the file is downloaded before the media is created, behind an SSRF guard configured in `mediatheque.ingest.urls`. `https` only by default, no credentials or custom port, an optional list of hosts and their subdomains (`hosts`, or `Source::url($url, hosts: [...])` for one call), public IPv4 and IPv6 addresses only, checked after resolving the host and pinned for the connection, each redirect checked again (`redirects`, 3 by default), the download stopped once it is larger than the largest `max_size` of the types, and a `timeout`. A refused URL is rejected with `forbidden_url` ([decisions/0032](docs/decisions/0032-url-imports-and-the-ssrf-guard.md), #91).
+- `ingest()` accepts `Source::url()`: the file is downloaded before the media is created, behind an SSRF guard configured in `mediatheque.ingest.downloads`. `https` only by default, no credentials or custom port, an optional list of hosts and their subdomains (`hosts`, or `Source::url($url, hosts: [...])` for one call), public IPv4 and IPv6 addresses only, checked after resolving the host and pinned for the connection, each redirect checked again (`redirects`, 3 by default), the download stopped once it is larger than the largest `max_size` of the types, and a `timeout`. A refused URL is rejected with `forbidden_url` ([decisions/0032](docs/decisions/0032-url-imports-and-the-ssrf-guard.md), #91).
 
 - `mediatheque:upgrade --check --references` lists the paths where it finds references in each column (`data.gallery.*`), and `--reference-path=table.column.path` limits the rewrite of a column to some paths, where `*` matches one key or the index of a list: references at other paths are left as they are and listed. The upgrade guide warns against naming a column that holds documents of another format with their own `media://<id>` (#195).
 
 ### Changed
 
 - URL downloads connect only to the address the guard checked, whatever handler, options or middleware the application gave Laravel's HTTP client: the request goes to curl with the address pinned, without the application's proxy or curl options, and a `handler` in the client's options makes the download throw. Each redirect is checked and pinned the same way.
-- URL downloads stop as soon as the body passes the limit, even without a `Content-Length`, and the limit is the smaller of the new `ingest.urls.max_size` (1 GB by default; null to only apply the types' limits) and the largest `max_size` of the types. A file between 1 GB and the types' limit is now rejected with `too_large` unless `ingest.urls.max_size` is raised.
+- URL downloads stop as soon as the body passes the limit, even without a `Content-Length`, and the limit is the smaller of the new `ingest.downloads.max_size` (1 GB by default; null to only apply the types' limits) and the largest `max_size` of the types. A file between 1 GB and the types' limit is now rejected with `too_large` unless `ingest.downloads.max_size` is raised.
 - `embed.thumbnail` downloads the provider's thumbnail through the same downloader and guard: a thumbnail host that resolves to a non-public address fails with `provider_failed`.
 - `Mediatheque::fake()` applies the URL rules that need no DNS to `Source::url()` (scheme, credentials, port, host form, the list of hosts, IP addresses) and rejects the others with `forbidden_url`, as the package does. It still resolves no host name.
 - URL imports need the curl extension, and run inside `ingest()` rather than in a queued job, as [decisions/0006](docs/decisions/0006-ingest-and-uploads.md) planned: ingest a URL in a job of your own for large files (#91).
 - `composer.json` requires what the code uses directly and only had through other packages: `guzzlehttp/guzzle`, `illuminate/collections`, `illuminate/pagination`, `league/flysystem`, `league/flysystem-local`, `nesbot/carbon`, `symfony/console`, `symfony/http-foundation`, and the extensions `ctype`, `dom`, `fileinfo`, `filter`, `libxml`, `mbstring`, `simplexml` and `tokenizer`. It suggests `ext-gd` and `ext-exif`, which read images when Imagick is not installed. CI checks that nothing the code uses is left undeclared (#185).
+
+- The settings of URL imports are `ingest.downloads`, not `ingest.urls`, so that they can't be confused with `urls`, the settings of the URLs the package generates. `ingest.urls` was added after 2.0.0-alpha.19 and was in no release: a project that set it on `v2.x-dev` renames it (#186).
 
 ### Fixed
 
