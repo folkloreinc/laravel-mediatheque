@@ -30,6 +30,7 @@ use Folklore\Mediatheque\Pipelines\EloquentRecorder;
 use Folklore\Mediatheque\Probe\LocalProber;
 use Folklore\Mediatheque\Support\ConfigMerger;
 use Folklore\Mediatheque\Support\MediathequeConfig;
+use Folklore\Mediatheque\Support\Models;
 use Folklore\Mediatheque\Transcoders\TranscoderManager;
 use Folklore\Mediatheque\Urls\DiskUrlGenerator;
 use Illuminate\Contracts\Config\Repository;
@@ -62,7 +63,11 @@ class ServiceProvider extends BaseServiceProvider
 
         // The 1.x API, deprecated until 3.0
         $this->app->singleton(TypeFactory::class, LegacyTypes::class);
-        $this->app->booted(fn () => LegacyBindings::apply($this->app, $this->app->make(Repository::class)));
+        $this->app->booted(function () {
+            LegacyBindings::apply($this->app, $this->app->make(Repository::class));
+            // Once the 1.x bindings have set their models: each must extend the package's
+            Models::check();
+        });
     }
 
     public function boot(): void

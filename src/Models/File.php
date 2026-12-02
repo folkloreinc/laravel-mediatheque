@@ -7,7 +7,6 @@ use Folklore\Mediatheque\Casts\Json;
 use Folklore\Mediatheque\Compat\Concerns\HasV1FileMethods;
 use Folklore\Mediatheque\Contracts\Models\File as FileContract;
 use Folklore\Mediatheque\Contracts\Models\Media as MediaContract;
-use Folklore\Mediatheque\Contracts\Models\PipelineJob as PipelineJobContract;
 use Folklore\Mediatheque\Contracts\UrlGenerator;
 use Folklore\Mediatheque\Enums\Visibility;
 use Folklore\Mediatheque\Support\Models;
@@ -86,7 +85,7 @@ class File extends Model implements FileContract
     /**
      * Its media, deleted or not, whatever the application's global scopes.
      *
-     * @return BelongsTo<Model&MediaContract, $this>
+     * @return BelongsTo<Media, $this>
      */
     public function media(): BelongsTo
     {
@@ -96,7 +95,7 @@ class File extends Model implements FileContract
     /**
      * The pipeline job that produced it.
      *
-     * @return BelongsTo<Model&PipelineJobContract, $this>
+     * @return BelongsTo<PipelineJob, $this>
      */
     public function pipelineJob(): BelongsTo
     {

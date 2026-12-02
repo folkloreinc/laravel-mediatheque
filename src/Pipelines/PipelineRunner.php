@@ -100,10 +100,6 @@ class PipelineRunner
         $uid = Uid::generate(PipelineRun::UID_PREFIX);
         $run = Models::pipelineRun()::query()->getModel()->newInstance();
 
-        if (! $run instanceof PipelineRun) {
-            throw new InvalidArgumentException('The pipeline run model must extend '.PipelineRun::class.'.');
-        }
-
         $this->database->connection($run->getConnectionName())->transaction(function () use ($run, $uid, $media, $pipeline, $selected, $original, $options, $context) {
             $run->forceFill([
                 'uid' => $uid,

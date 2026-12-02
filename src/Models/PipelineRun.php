@@ -52,7 +52,7 @@ use LogicException;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read (Model&MediaContract)|null $pipelinable
- * @property-read EloquentCollection<int, Model&PipelineJobContract> $pipelineJobs
+ * @property-read EloquentCollection<int, PipelineJob> $pipelineJobs
  */
 class PipelineRun extends Model implements PipelineRunContract
 {
@@ -127,7 +127,7 @@ class PipelineRun extends Model implements PipelineRunContract
     }
 
     /**
-     * @return HasMany<Model&PipelineJobContract, $this>
+     * @return HasMany<PipelineJob, $this>
      */
     public function pipelineJobs(): HasMany
     {

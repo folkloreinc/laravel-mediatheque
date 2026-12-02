@@ -10,7 +10,6 @@ use Folklore\Mediatheque\Compat\MediaBuilder;
 use Folklore\Mediatheque\Contracts\Mediatheque;
 use Folklore\Mediatheque\Contracts\Models\File as FileContract;
 use Folklore\Mediatheque\Contracts\Models\Media as MediaContract;
-use Folklore\Mediatheque\Contracts\Models\PipelineRun;
 use Folklore\Mediatheque\Enums\MediaStatus;
 use Folklore\Mediatheque\Enums\PipelineStatus;
 use Folklore\Mediatheque\Enums\Visibility;
@@ -67,8 +66,8 @@ use Illuminate\Support\Collection;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
- * @property-read EloquentCollection<int, Model&FileContract> $mediaFiles
- * @property-read EloquentCollection<int, Model&FileContract> $files The 1.x relation, deprecated: use files()
+ * @property-read EloquentCollection<int, File> $mediaFiles
+ * @property-read EloquentCollection<int, File> $files The 1.x relation, deprecated: use files()
  */
 class Media extends Model implements MediaContract
 {
@@ -162,7 +161,7 @@ class Media extends Model implements MediaContract
     }
 
     /**
-     * @return HasMany<Model&FileContract, $this>
+     * @return HasMany<File, $this>
      */
     public function mediaFiles(): HasMany
     {
@@ -170,7 +169,7 @@ class Media extends Model implements MediaContract
     }
 
     /**
-     * @return MorphMany<Model&PipelineRun, $this>
+     * @return MorphMany<PipelineRun, $this>
      */
     public function pipelineRuns(): MorphMany
     {
@@ -178,7 +177,7 @@ class Media extends Model implements MediaContract
     }
 
     /**
-     * @return BelongsTo<Model&MediaContract, $this>
+     * @return BelongsTo<Media, $this>
      */
     public function derivedFrom(): BelongsTo
     {
@@ -233,7 +232,7 @@ class Media extends Model implements MediaContract
             ->with('pipelineJobs')
             ->first();
 
-        if (! $run instanceof PipelineRun) {
+        if ($run === null) {
             return null;
         }
 
@@ -257,7 +256,7 @@ class Media extends Model implements MediaContract
             ->with('pipelineJobs')
             ->first();
 
-        return $run instanceof PipelineRun ? RunFailure::of($run) : null;
+        return $run === null ? null : RunFailure::of($run);
     }
 
     public function original(): ?FileContract

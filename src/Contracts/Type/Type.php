@@ -3,6 +3,7 @@
 namespace Folklore\Mediatheque\Contracts\Type;
 
 use Folklore\Mediatheque\Contracts\Models\Media;
+use Folklore\Mediatheque\Models\Media as PackageMedia;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -26,7 +27,7 @@ interface Type
     public function newModel(): Media;
 
     /**
-     * @return Builder<Model&Media>
+     * @return Builder<PackageMedia>
      */
     public function newQuery(): Builder;
 

@@ -281,10 +281,6 @@ class OriginalReplacer
         $now = Date::now();
 
         foreach ($runs as $run) {
-            if (! $run instanceof PipelineRun) {
-                continue;
-            }
-
             foreach ($run->pipelineJobs as $job) {
                 if ($job->status()->canMoveTo(JobStatus::Canceled)) {
                     $job->forceFill(['status' => JobStatus::Canceled, 'reason' => self::CANCELED_REASON, 'ended_at' => $now])->save();
@@ -367,6 +363,6 @@ class OriginalReplacer
             ->latest('id')
             ->first();
 
-        return $last instanceof PipelineRun ? $last->nextPipeline() : null;
+        return $last?->nextPipeline();
     }
 }

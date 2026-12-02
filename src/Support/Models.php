@@ -2,21 +2,21 @@
 
 namespace Folklore\Mediatheque\Support;
 
-use Folklore\Mediatheque\Contracts\Models\File;
-use Folklore\Mediatheque\Contracts\Models\Media;
-use Folklore\Mediatheque\Contracts\Models\PipelineJob;
-use Folklore\Mediatheque\Contracts\Models\PipelineRun;
-use Illuminate\Database\Eloquent\Model;
+use Folklore\Mediatheque\Models\File;
+use Folklore\Mediatheque\Models\Media;
+use Folklore\Mediatheque\Models\PipelineJob;
+use Folklore\Mediatheque\Models\PipelineRun;
 
 /**
  * The model classes set in `config('mediatheque.models')`, and the tables of
  * the package. Package code creates and queries models through these, never
- * through the package's own classes.
+ * through the package's own classes: each is the package's model or one that
+ * extends it, which the provider checks when it boots (`check()`).
  */
 final class Models
 {
     /**
-     * @return class-string<Model&Media>
+     * @return class-string<Media>
      */
     public static function media(): string
     {
@@ -24,7 +24,7 @@ final class Models
     }
 
     /**
-     * @return class-string<Model&File>
+     * @return class-string<File>
      */
     public static function file(): string
     {
@@ -32,7 +32,7 @@ final class Models
     }
 
     /**
-     * @return class-string<Model&PipelineRun>
+     * @return class-string<PipelineRun>
      */
     public static function pipelineRun(): string
     {
@@ -40,11 +40,25 @@ final class Models
     }
 
     /**
-     * @return class-string<Model&PipelineJob>
+     * @return class-string<PipelineJob>
      */
     public static function pipelineJob(): string
     {
         return self::config()->model('pipeline_job', PipelineJob::class);
+    }
+
+    /**
+     * Check the four models, so that a mistake shows when the application
+     * boots rather than on the first media it handles.
+     *
+     * @internal Called by the provider
+     */
+    public static function check(): void
+    {
+        self::media();
+        self::file();
+        self::pipelineRun();
+        self::pipelineJob();
     }
 
     /**

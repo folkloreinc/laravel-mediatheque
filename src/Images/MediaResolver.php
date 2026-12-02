@@ -17,7 +17,6 @@ use Folklore\Mediatheque\References\MediaReference;
 use Folklore\Mediatheque\Support\MediathequeConfig;
 use Folklore\Mediatheque\Support\Models;
 use Folklore\Mediatheque\Support\Uid;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * The `media` resolver of `laravel-image` 2 (docs/decisions/0013): image
@@ -88,13 +87,8 @@ class MediaResolver implements SourceResolver
         [$uid, $handle, $index] = $this->parse($key) ?? throw new SourceNotFound(sprintf('"%s" is not a media key.', $key));
 
         $query = Models::media()::query()->withoutGlobalScopes()->with('mediaFiles')->where('uid', $uid);
-        $model = $query->getModel();
-        $deletedAt = in_array(SoftDeletes::class, class_uses_recursive($model), true) && method_exists($model, 'getQualifiedDeletedAtColumn')
-            ? $model->getQualifiedDeletedAtColumn()
-            : null;
-        if (is_string($deletedAt)) {
-            $query->whereNull($deletedAt);
-        }
+        // The application's scopes are left out, not the package's soft deletes
+        $query->whereNull($query->getModel()->getQualifiedDeletedAtColumn());
 
         $media = $query->first() ?? throw new SourceNotFound(sprintf('The media %s doesn\'t exist.', $uid));
 

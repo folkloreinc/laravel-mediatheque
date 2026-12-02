@@ -181,7 +181,7 @@ class RunActions
         $last = $this->runs($media, PipelineDefinition::PROBE)->latest('id')->first();
 
         $media->forceFill(['status' => MediaStatus::Pending])->syncOriginalAttribute('status');
-        $this->jobs->dispatch(new ProbeMedia($key, $last instanceof PipelineRun ? $last->nextPipeline() : null));
+        $this->jobs->dispatch(new ProbeMedia($key, $last?->nextPipeline()));
 
         return true;
     }
@@ -191,9 +191,7 @@ class RunActions
      */
     private function fresh(PipelineRunContract $run): ?PipelineRun
     {
-        $fresh = Models::pipelineRun()::query()->where('uid', $run->key())->with('pipelineJobs')->first();
-
-        return $fresh instanceof PipelineRun ? $fresh : null;
+        return Models::pipelineRun()::query()->where('uid', $run->key())->with('pipelineJobs')->first();
     }
 
     private function hasRunInProgress(Media $media, string $pipeline): bool
@@ -203,7 +201,7 @@ class RunActions
     }
 
     /**
-     * @return Builder<Model&PipelineRunContract>
+     * @return Builder<PipelineRun>
      */
     private function runs(Model&Media $media, string $pipeline): Builder
     {

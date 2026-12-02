@@ -65,7 +65,7 @@ class PipelineJob extends Model implements PipelineJobContract
     }
 
     /**
-     * @return BelongsTo<Model&PipelineRunContract, $this>
+     * @return BelongsTo<PipelineRun, $this>
      */
     public function pipelineRun(): BelongsTo
     {

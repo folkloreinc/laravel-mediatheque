@@ -3,6 +3,7 @@
 namespace Folklore\Mediatheque\Concerns;
 
 use Folklore\Mediatheque\Contracts\Models\Media;
+use Folklore\Mediatheque\Models\Media as PackageMedia;
 use Folklore\Mediatheque\Support\Models;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -48,7 +49,7 @@ trait HasMedias
      * with `handle` and `order` on its pivot. With a handle, the media
      * attached under it, in their order, read from the loaded relation.
      *
-     * @return ($handle is null ? MorphToMany<Model&Media, $this> : Collection<int, Model&Media>)
+     * @return ($handle is null ? MorphToMany<PackageMedia, $this> : Collection<int, Model&Media>)
      */
     public function medias(?string $handle = null): MorphToMany|Collection
     {

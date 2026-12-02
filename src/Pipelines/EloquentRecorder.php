@@ -179,12 +179,12 @@ class EloquentRecorder implements Recorder
                     ->with('pipelineJobs')
                     ->first();
 
-                if (! $run instanceof PipelineRun) {
+                if ($run === null) {
                     throw new InvalidArgumentException('The run of the pipeline job is gone.');
                 }
 
-                $fresh = $run->pipelineJobs->first(fn (Model $candidate) => $candidate->getKey() === $job->getKey());
-                if (! $fresh instanceof PipelineJob) {
+                $fresh = $run->pipelineJobs->first(fn (PipelineJob $candidate) => $candidate->getKey() === $job->getKey());
+                if ($fresh === null) {
                     throw new InvalidArgumentException('The pipeline job is gone.');
                 }
 
