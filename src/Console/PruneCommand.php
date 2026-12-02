@@ -38,7 +38,7 @@ class PruneCommand extends Command
 
     protected $signature = 'mediatheque:prune
                             {--usages : Also delete the usages of models that no longer exist}
-                            {--accept-missing-owner-types : With --usages, also when none of the models of a morph type exists}
+                            {--accept-missing-owner-type=* : With --usages, a morph type whose usages are deleted even when none of its models exists}
                             {--dry-run : List what would be deleted, and delete nothing}';
 
     protected $description = 'Force-delete media deleted long ago, and delete old pipeline runs';
@@ -63,13 +63,18 @@ class PruneCommand extends Command
         );
 
         if ($this->option('usages')) {
-            $usages = $dryRun ? OwnerlessUsages::make(self::BATCH)->inspect() : OwnerlessUsages::make(self::BATCH)->remove((bool) $this->option('accept-missing-owner-types'));
-            $this->components->twoColumnDetail($verb.' usages of models that no longer exist', (string) array_sum(array_diff_key($usages['missing'], $dryRun && ! $this->option('accept-missing-owner-types') ? array_flip($usages['refused']) : [])));
+            $accepted = array_values(array_filter((array) $this->option('accept-missing-owner-type'), 'is_string'));
+            $usages = $dryRun ? OwnerlessUsages::make(self::BATCH)->inspect() : OwnerlessUsages::make(self::BATCH)->remove($accepted);
+            $refused = array_values(array_diff($usages['refused'], $accepted));
+            $this->components->twoColumnDetail($verb.' usages of models that no longer exist', (string) array_sum(array_diff_key($usages['missing'], array_flip($refused))));
             foreach ($usages['missing'] as $type => $count) {
-                $this->components->twoColumnDetail('  '.$type, sprintf('%d of %d rows', $count, $usages['rows'][$type] ?? $count));
+                $this->components->twoColumnDetail('  '.$type, sprintf('%d of %d rows', $count, $usages['rows'][$type] ?? $count).(in_array($type, $refused, true) ? ', left' : ''));
             }
-            if ($usages['refused'] !== []) {
-                $this->components->warn(sprintf('No model exists for any usage of %s: they are left. Check that the type still names the models that wrote them, then pass --accept-missing-owner-types.', implode(', ', $usages['refused'])));
+            if ($refused !== []) {
+                $this->components->warn(sprintf('No model exists for any usage of %s: they are left. Check that the type still names the models that wrote them, then pass --accept-missing-owner-type with it.', implode(', ', $refused)));
+            }
+            foreach ($usages['unverifiable'] as $type => $count) {
+                $this->components->warn(sprintf('%d usages of %s have ids its key can\'t hold: they are left.', $count, $type));
             }
             foreach ($usages['unresolved'] as $type => $count) {
                 $this->components->warn(sprintf('%d usages of %s, which is no model, are left.', $count, $type));
