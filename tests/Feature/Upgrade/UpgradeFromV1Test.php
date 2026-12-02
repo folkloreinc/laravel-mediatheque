@@ -15,6 +15,7 @@ use Folklore\Mediatheque\Tests\Support\Page;
 use Folklore\Mediatheque\Tests\Support\V1Database;
 use Folklore\Mediatheque\Tests\TestCase;
 use Folklore\Mediatheque\Upgrade\LegacyJobs;
+use Folklore\Mediatheque\Upgrade\ReferenceRewriter;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -483,6 +484,61 @@ class UpgradeFromV1Test extends TestCase
         // The rows counted are the rows written: a second run finds nothing
         $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true, '--references' => ['documents.data']]));
         $this->assertMatchesRegularExpression('/documents\.data \.+ 0 references in 0 rows rewritten/', Artisan::output());
+    }
+
+    #[Test]
+    public function the_check_lists_the_paths_of_the_references_and_the_rewrite_can_be_limited_to_some(): void
+    {
+        $this->create1xDatabase();
+        // A document of another format, with its own media://1 resolved within it
+        $data = '{"blocks":[{"media":"media://1"},{"media":"medias://2","text":"x"}],"embed":{"format":"other","media":"media://1"}}';
+        DB::table('pages')->where('id', 1)->update(['data' => $data]);
+
+        $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--check' => true, '--references' => ['pages.data']]));
+        $output = Artisan::output();
+        $this->assertMatchesRegularExpression('/pages\.data \.+ 3 references in 1 rows/', $output);
+        $this->assertMatchesRegularExpression('/data\.blocks\.\*\.media \.+ 2\s/', $output);
+        $this->assertMatchesRegularExpression('/data\.embed\.media \.+ 1\s/', $output);
+
+        $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--check' => true, '--references' => ['pages.data'], '--reference-path' => ['pages.data.blocks.*.media']]));
+        $output = Artisan::output();
+        $this->assertMatchesRegularExpression('/pages\.data \.+ 2 references in 1 rows/', $output);
+        $this->assertStringContainsString('pages.data has references outside --reference-path, left as they are: data.embed.media (1)', $output);
+        $this->assertDoesNotMatchRegularExpression('/data\.embed\.media \.+/', $output);
+
+        $this->migrate();
+        $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true, '--references' => ['pages.data'], '--reference-path' => ['pages.data.blocks.*.media']]));
+        $this->assertMatchesRegularExpression('/pages\.data \.+ 2 references in 1 rows rewritten/', Artisan::output());
+
+        $this->assertEquals(json_decode(str_replace(
+            ['{"media":"media://1"}', '"medias://2"'],
+            ['{"media":"media://'.$this->uid(1).'"}', '"media://'.$this->uid(2).'"'],
+            $data,
+        )), json_decode($this->pageData(1)));
+    }
+
+    #[Test]
+    public function the_reference_paths_name_a_column_of_the_references(): void
+    {
+        $this->create1xDatabase();
+
+        foreach ([['articles.data.image'], ['pages.data'], ['pages.data..image']] as $paths) {
+            $this->assertSame(1, Artisan::call('mediatheque:upgrade', ['--check' => true, '--references' => ['pages.data'], '--reference-path' => $paths]));
+            $this->assertStringContainsString('--reference-path takes a column of --references', Artisan::output());
+        }
+    }
+
+    #[Test]
+    public function a_reference_path_pattern_matches_one_key_per_star(): void
+    {
+        $patterns = [explode('.', 'blocks.*.media'), ['image']];
+
+        $this->assertTrue(ReferenceRewriter::matches(['blocks', '*', 'media'], $patterns));
+        $this->assertTrue(ReferenceRewriter::matches(['blocks', 'fr', 'media'], $patterns));
+        $this->assertTrue(ReferenceRewriter::matches(['image'], $patterns));
+        $this->assertFalse(ReferenceRewriter::matches(['blocks', '*', 'media', 'id'], $patterns));
+        $this->assertFalse(ReferenceRewriter::matches(['blocks', 'media'], $patterns));
+        $this->assertFalse(ReferenceRewriter::matches(['video'], $patterns));
     }
 
     #[Test]
