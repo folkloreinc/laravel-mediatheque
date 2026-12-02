@@ -6,6 +6,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Throwable;
 
 /**
@@ -20,8 +21,9 @@ use Throwable;
  * name. Its owners are read without global scopes, so a soft-deleted owner
  * keeps its usages, and an owner is missing only when the database finds
  * none for the row's id. A type that resolves to no model, or whose table
- * is missing, is reported and its rows are left; so is a type none of whose
- * owners exists, unless the caller accepts it.
+ * is missing, or whose key can't hold the rows' ids, is reported and its
+ * rows are left; so is a type none of whose owners exists, unless the
+ * caller accepts it.
  *
  * @internal
  */
@@ -45,114 +47,161 @@ final readonly class OwnerlessUsages
     }
 
     /**
-     * The rows whose owner no longer exists, by morph type, with the rows of
-     * each such type, and the rows of the types that resolve to no model.
+     * What `inspect()` and `remove()` find, by morph type:
+     *
+     * - `missing`: the rows whose owner no longer exists (deleted, for
+     *   `remove()`), and `rows`: all the rows of those types;
+     * - `refused`: the types none of whose owners exists, left unless
+     *   accepted: the type may no longer name the models that wrote the rows
+     *   (a morph alias given to another model, a key that changed);
+     * - `unverifiable`: the rows of the types whose key can't hold the rows'
+     *   ids (integer keys and ids that are not, or ids the database can't
+     *   cast to the key's type): left;
+     * - `unresolved`: the rows of the types that resolve to no model: left.
+     */
+    private const array NOTHING = ['missing' => [], 'rows' => [], 'refused' => [], 'unverifiable' => [], 'unresolved' => []];
+
+    /**
+     * The rows whose owner no longer exists, and the types it leaves.
      * Changes nothing.
      *
-     * @return array{missing: array<string, int>, rows: array<string, int>, unresolved: array<string, int>, refused: list<string>}
+     * @return array{missing: array<string, int>, rows: array<string, int>, refused: list<string>, unverifiable: array<string, int>, unresolved: array<string, int>}
      */
     public function inspect(): array
     {
-        return $this->walk(false, false);
+        return $this->walk(false, []);
     }
 
     /**
-     * Delete the rows whose owner no longer exists, and return the deleted
-     * rows by morph type, as `inspect()` counts them. A type none of whose
-     * owners exists is left, and listed in `refused`, unless `$wholeTypes`:
-     * its class may no longer be the model that wrote the rows (a morph
-     * alias given to another model, a key that changed). Running it again
-     * deletes nothing more.
+     * Delete the rows whose owner no longer exists, except those of a type
+     * none of whose owners exists, unless the type is accepted. Returns what
+     * it deleted, as `inspect()` counts it. Running it again deletes nothing
+     * more.
      *
-     * @return array{missing: array<string, int>, rows: array<string, int>, unresolved: array<string, int>, refused: list<string>}
+     * @param  list<string>  $acceptedTypes  The morph types whose rows are deleted even when none of their owners exists
+     * @return array{missing: array<string, int>, rows: array<string, int>, refused: list<string>, unverifiable: array<string, int>, unresolved: array<string, int>}
      */
-    public function remove(bool $wholeTypes = false): array
+    public function remove(array $acceptedTypes = []): array
     {
-        return $this->walk(true, $wholeTypes);
+        return $this->walk(true, $acceptedTypes);
     }
 
     /**
-     * @return array{missing: array<string, int>, rows: array<string, int>, unresolved: array<string, int>, refused: list<string>}
+     * @param  list<string>  $acceptedTypes
+     * @return array{missing: array<string, int>, rows: array<string, int>, refused: list<string>, unverifiable: array<string, int>, unresolved: array<string, int>}
      */
-    private function walk(bool $delete, bool $wholeTypes): array
+    private function walk(bool $delete, array $acceptedTypes): array
     {
-        $missing = [];
-        $rows = [];
-        $unresolved = [];
-        $refused = [];
+        $found = self::NOTHING;
 
         foreach ($this->types() as $type) {
-            $total = $this->query()->where('morphable_type', $type)->count();
+            $total = $this->query()->where('morphable_type', $type)->whereNotNull('morphable_id')->count();
             $owner = self::owner($type);
             if ($owner === null) {
-                $unresolved[$type] = $total;
+                $found['unresolved'][$type] = $total;
 
                 continue;
             }
 
-            $count = $this->missingOwners($type, $owner, false);
+            $gone = $this->goneIds($type, $owner);
+            if ($gone === null) {
+                $found['unverifiable'][$type] = $total;
+
+                continue;
+            }
+
+            $count = $this->rowsOf($type, $gone, false);
             if ($count === 0) {
                 continue;
             }
 
-            $rows[$type] = $total;
-            if ($count === $total && ! $wholeTypes) {
-                $refused[] = $type;
-                $missing[$type] = $delete ? 0 : $count;
+            $found['rows'][$type] = $total;
+            if ($count === $total && ! in_array($type, $acceptedTypes, true)) {
+                $found['refused'][] = $type;
+                $found['missing'][$type] = $delete ? 0 : $count;
 
                 continue;
             }
 
-            $missing[$type] = $delete ? $this->missingOwners($type, $owner, true) : $count;
+            $found['missing'][$type] = $delete ? $this->rowsOf($type, $gone, true) : $count;
         }
 
-        return ['missing' => $missing, 'rows' => $rows, 'unresolved' => $unresolved, 'refused' => $refused];
+        return $found;
     }
 
     /**
-     * The rows of this type whose owner is missing, deleted when asked. The
-     * owners' keys are read in batches, from the owner's own connection, and
-     * an owner is missing only when the database finds none for the row's
-     * id: its collation or column type may match ids that differ as strings
-     * (a ULID in another case, a uuid column).
+     * The ids of this type's rows that no owner has, read in batches from
+     * the owner's own connection, or null when the owner's key can't hold
+     * them. Integer keys are compared as integers. Other keys are compared
+     * by the database: an id that differs as a string from every key found
+     * is confirmed with a query of its own, since a collation or a column
+     * type may match it (a ULID in another case, a uuid column).
+     *
+     * @return list<int|string>|null
      */
-    private function missingOwners(string $type, Model $owner, bool $delete): int
+    private function goneIds(string $type, Model $owner): ?array
+    {
+        $key = $owner->getKeyName();
+        $integers = in_array($owner->getKeyType(), ['int', 'integer'], true);
+
+        try {
+            // A savepoint inside a transaction: on PostgreSQL, a failed query
+            // aborts the transaction it runs in
+            return $owner->getConnection()->transaction(function () use ($type, $owner, $key, $integers): ?array {
+                $gone = [];
+                $last = null;
+
+                do {
+                    $query = $this->query()->where('morphable_type', $type);
+                    if ($last !== null) {
+                        $query->where('morphable_id', '>', $last);
+                    }
+                    $ids = array_values(array_filter(
+                        $query->distinct()->orderBy('morphable_id')->limit($this->batch)->pluck('morphable_id')->all(),
+                        fn (mixed $id) => is_int($id) || is_string($id),
+                    ));
+
+                    if ($ids === []) {
+                        break;
+                    }
+
+                    if ($integers) {
+                        if (array_filter($ids, fn (int|string $id) => ! is_int($id) && preg_match('/^-?\d+$/', $id) !== 1) !== []) {
+                            return null;
+                        }
+                        $found = array_map(intval(...), array_filter($owner->newQueryWithoutScopes()->whereIn($key, $ids)->pluck($key)->all(), is_numeric(...)));
+                        $gone = [...$gone, ...array_filter($ids, fn (int|string $id) => ! in_array((int) $id, $found, true))];
+                    } else {
+                        $found = array_map(fn (mixed $value) => is_scalar($value) ? (string) $value : '', $owner->newQueryWithoutScopes()->whereIn($key, $ids)->pluck($key)->all());
+                        $gone = [...$gone, ...array_filter(
+                            $ids,
+                            fn (int|string $id) => ! in_array((string) $id, $found, true)
+                                && ! $owner->newQueryWithoutScopes()->where($key, $id)->exists(),
+                        )];
+                    }
+
+                    $last = end($ids);
+                } while (count($ids) === $this->batch);
+
+                return $gone;
+            });
+        } catch (QueryException) {
+            return null;
+        }
+    }
+
+    /**
+     * Count, or delete, this type's rows with these ids.
+     *
+     * @param  list<int|string>  $ids
+     */
+    private function rowsOf(string $type, array $ids, bool $delete): int
     {
         $count = 0;
-        $last = null;
-        $key = $owner->getKeyName();
-
-        do {
-            $query = $this->query()->where('morphable_type', $type);
-            if ($last !== null) {
-                $query->where('morphable_id', '>', $last);
-            }
-            $ids = $query->distinct()->orderBy('morphable_id')->limit($this->batch)->pluck('morphable_id')
-                ->filter(fn (mixed $id) => is_int($id) || is_string($id))
-                ->values()
-                ->all();
-
-            if ($ids === []) {
-                break;
-            }
-
-            $found = array_map(
-                fn (mixed $value) => is_scalar($value) ? (string) $value : '',
-                $owner->newQueryWithoutScopes()->whereIn($key, $ids)->pluck($key)->all(),
-            );
-            $gone = array_values(array_filter(
-                $ids,
-                fn (int|string $id) => ! in_array((string) $id, $found, true)
-                    && ! $owner->newQueryWithoutScopes()->where($key, $id)->exists(),
-            ));
-
-            if ($gone !== []) {
-                $rows = $this->query()->where('morphable_type', $type)->whereIn('morphable_id', $gone);
-                $count += $delete ? $rows->delete() : $rows->count();
-            }
-
-            $last = end($ids);
-        } while (count($ids) === $this->batch);
+        foreach (array_chunk($ids, $this->batch) as $chunk) {
+            $rows = $this->query()->where('morphable_type', $type)->whereIn('morphable_id', $chunk);
+            $count += $delete ? $rows->delete() : $rows->count();
+        }
 
         return $count;
     }
