@@ -12,9 +12,13 @@ use stdClass;
  * the media have their uid (#176).
  *
  * The columns are read as raw JSON, with no model: every string value that
- * is exactly `<key>://<digits>` is a reference, at any depth. A uid is never
- * digits, so running it again changes nothing, and an id that matches no
- * media is left as it is.
+ * is exactly `<key>://<digits>` is a reference, at any depth, unless paths
+ * limit it (#195). A uid is never digits, so running it again changes
+ * nothing, and an id that matches no media is left as it is.
+ *
+ * A path is the keys from the column's root, joined by dots, with `*` for
+ * the index of a list (`blocks.*.media`). A pattern is a path where `*`
+ * also matches any one key.
  */
 final class ReferenceRewriter
 {
@@ -50,6 +54,21 @@ final class ReferenceRewriter
     }
 
     /**
+     * The table, column and path pattern of a `table.column.path` option.
+     *
+     * @return array{0: string, 1: string, 2: string}|null
+     */
+    public static function parsePath(string $option): ?array
+    {
+        $parts = explode('.', $option, 3);
+        if (count($parts) !== 3 || in_array('', explode('.', $option), true)) {
+            return null;
+        }
+
+        return [$parts[0], $parts[1], $parts[2]];
+    }
+
+    /**
      * Why a column can't be rewritten, or null: the rows are read and written
      * by their `id`.
      */
@@ -68,31 +87,66 @@ final class ReferenceRewriter
     /**
      * Count the references of a column, and write nothing. Before the
      * conversion, a reference counts when its media exists.
+     *
+     * @param  list<string>|null  $paths  The patterns of the paths to rewrite, or null for every path
      */
-    public function inspect(string $table, string $column): ReferenceCount
+    public function inspect(string $table, string $column, ?array $paths = null): ReferenceCount
     {
-        return $this->walk($table, $column, false);
+        return $this->walk($table, $column, false, $paths);
     }
 
     /**
      * Rewrite the references of a column whose media has a uid, in batches,
      * one transaction each.
+     *
+     * @param  list<string>|null  $paths  The patterns of the paths to rewrite, or null for every path
      */
-    public function rewrite(string $table, string $column): ReferenceCount
+    public function rewrite(string $table, string $column, ?array $paths = null): ReferenceCount
     {
-        return $this->walk($table, $column, true);
+        return $this->walk($table, $column, true, $paths);
     }
 
-    private function walk(string $table, string $column, bool $write): ReferenceCount
+    /**
+     * Whether a path matches one of the patterns.
+     *
+     * @param  list<string>  $path
+     * @param  list<list<string>>  $patterns
+     */
+    public static function matches(array $path, array $patterns): bool
+    {
+        foreach ($patterns as $pattern) {
+            if (count($pattern) !== count($path)) {
+                continue;
+            }
+
+            foreach ($pattern as $index => $segment) {
+                if ($segment !== '*' && $segment !== $path[$index]) {
+                    continue 2;
+                }
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  list<string>|null  $paths
+     */
+    private function walk(string $table, string $column, bool $write, ?array $paths): ReferenceCount
     {
         $media = $this->media($write);
         $pattern = '/^(?:'.implode('|', array_map(fn (string $key) => preg_quote($key, '/'), $this->keys)).'):\/\/(\d+)$/';
+        $patterns = $paths === null ? null : array_map(fn (string $path) => explode('.', $path), $paths);
         $db = $this->tables->db;
         $rows = 0;
         $references = 0;
         $missing = [];
+        $found = [];
+        $outside = [];
 
-        $db->table($table)->select(['id', $column])->chunkById($this->batch, function (Collection $chunk) use ($db, $table, $column, $write, $media, $pattern, &$rows, &$references, &$missing) {
+        $db->table($table)->select(['id', $column])->chunkById($this->batch, function (Collection $chunk) use ($db, $table, $column, $write, $media, $pattern, $patterns, &$rows, &$references, &$missing, &$found, &$outside) {
             $updates = [];
 
             foreach ($chunk as $row) {
@@ -103,19 +157,27 @@ final class ReferenceRewriter
                 }
 
                 $count = 0;
-                $value = $this->rewriteValue($value, $pattern, $media, $count, $missing);
+                $value = $this->rewriteValue($value, [], $pattern, $patterns, $media, $count, $missing, $found, $outside);
                 if ($count === 0) {
+                    continue;
+                }
+
+                // The id as the driver returns it, never cast: a uuid or a
+                // ulid is not a number, and a string key must not be turned
+                // into an integer one (#194)
+                $id = $row->id ?? null;
+                if (! is_int($id) && ! is_string($id)) {
                     continue;
                 }
 
                 $rows++;
                 $references += $count;
-                $updates[(int) Row::int($row, 'id')] = json_encode($value);
+                $updates[] = [$id, json_encode($value)];
             }
 
             if ($write && $updates !== []) {
                 $db->transaction(function () use ($db, $table, $column, $updates) {
-                    foreach ($updates as $id => $json) {
+                    foreach ($updates as [$id, $json]) {
                         $db->table($table)->where('id', $id)->update([$column => $json]);
                     }
                 });
@@ -124,8 +186,10 @@ final class ReferenceRewriter
 
         $missing = array_values(array_unique($missing));
         sort($missing);
+        ksort($found);
+        ksort($outside);
 
-        return new ReferenceCount($rows, $references, $missing);
+        return new ReferenceCount($rows, $references, $missing, $found, $outside);
     }
 
     /**
@@ -143,14 +207,19 @@ final class ReferenceRewriter
     }
 
     /**
+     * @param  list<string>  $path
+     * @param  list<list<string>>|null  $patterns
      * @param  array<int, string|true>  $media
      * @param  list<int>  $missing
+     * @param  array<string, int>  $found
+     * @param  array<string, int>  $outside
      */
-    private function rewriteValue(mixed $value, string $pattern, array $media, int &$count, array &$missing): mixed
+    private function rewriteValue(mixed $value, array $path, string $pattern, ?array $patterns, array $media, int &$count, array &$missing, array &$found, array &$outside): mixed
     {
+        // JSON arrays are lists: their index is `*` in a path
         if (is_array($value)) {
             foreach ($value as $key => $item) {
-                $value[$key] = $this->rewriteValue($item, $pattern, $media, $count, $missing);
+                $value[$key] = $this->rewriteValue($item, [...$path, '*'], $pattern, $patterns, $media, $count, $missing, $found, $outside);
             }
 
             return $value;
@@ -159,13 +228,20 @@ final class ReferenceRewriter
         // Objects stay objects: an empty one is written back as {}, not []
         if ($value instanceof stdClass) {
             foreach (get_object_vars($value) as $key => $item) {
-                $value->{$key} = $this->rewriteValue($item, $pattern, $media, $count, $missing);
+                $value->{$key} = $this->rewriteValue($item, [...$path, (string) $key], $pattern, $patterns, $media, $count, $missing, $found, $outside);
             }
 
             return $value;
         }
 
         if (! is_string($value) || preg_match($pattern, $value, $matches) !== 1) {
+            return $value;
+        }
+
+        $key = implode('.', $path);
+        if ($patterns !== null && ! self::matches($path, $patterns)) {
+            $outside[$key] = ($outside[$key] ?? 0) + 1;
+
             return $value;
         }
 
@@ -178,6 +254,7 @@ final class ReferenceRewriter
         }
 
         $count++;
+        $found[$key] = ($found[$key] ?? 0) + 1;
 
         return is_string($uid) ? 'media://'.$uid : $value;
     }

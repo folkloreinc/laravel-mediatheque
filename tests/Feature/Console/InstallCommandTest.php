@@ -151,6 +151,7 @@ class InstallCommandTest extends TestCase
         Artisan::call('migrate:rollback', ['--path' => $this->migrations, '--realpath' => true]);
 
         $this->assertTrue(Schema::hasTable('mediatheque_medias'), 'The 1.x tables stay.');
+        $this->assertTrue(Schema::hasTable('mediatheque_medias_pivot'), 'The 1.x attachments stay.');
         $this->assertFalse(Schema::hasColumn('mediatheque_medias', 'uid'));
         $this->assertFalse(Schema::hasColumn('mediatheque_files', 'media_id'));
         Artisan::call('db:wipe');
@@ -177,6 +178,7 @@ class InstallCommandTest extends TestCase
         Artisan::call('migrate:rollback', ['--path' => $this->migrations, '--realpath' => true]);
 
         $this->assertFalse(Schema::hasTable('mediatheque_medias'));
+        $this->assertFalse(Schema::hasTable('mediatheque_medias_pivot'));
     }
 
     #[Test]

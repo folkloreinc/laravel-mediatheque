@@ -10,11 +10,15 @@ use Folklore\Mediatheque\Enums\PipelineStatus;
 use Folklore\Mediatheque\Enums\Visibility;
 use Folklore\Mediatheque\Models\Media;
 use Folklore\Mediatheque\Models\PipelineRun;
+use Folklore\Mediatheque\Support\MediathequeConfig;
 use Folklore\Mediatheque\Support\Uid;
 use Folklore\Mediatheque\Tests\Support\Page;
 use Folklore\Mediatheque\Tests\Support\V1Database;
 use Folklore\Mediatheque\Tests\TestCase;
+use Folklore\Mediatheque\Upgrade\Inspector;
 use Folklore\Mediatheque\Upgrade\LegacyJobs;
+use Folklore\Mediatheque\Upgrade\LegacyTables;
+use Folklore\Mediatheque\Upgrade\ReferenceRewriter;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -147,6 +151,21 @@ class UpgradeFromV1Test extends TestCase
 
         // Read-only
         $this->assertSame(1, DB::table($this->table('medias_pivot'))->where('media_id', 99)->count());
+    }
+
+    #[Test]
+    public function the_check_reports_an_orphan_file_as_an_orphan_only(): void
+    {
+        $this->create1xDatabase();
+        // Files attached to a deleted media only: the upgrade removes them too
+        DB::table($this->table('files'))->insert(['id' => 100, 'handle' => 'thumbnails.0.small', 'source' => 'public', 'name' => 'gone.jpg', 'path' => 'media/gone.jpg', 'mime' => 'image/jpeg', 'size' => 1]);
+        DB::table($this->table('files_pivot'))->insert(['file_id' => 100, 'morphable_type' => V1Database::MEDIA, 'morphable_id' => 99, 'handle' => 'thumbnails.0.small', 'order' => 0]);
+
+        $report = (new Inspector(LegacyTables::make(), app(MediathequeConfig::class)))->inspect();
+
+        $this->assertSame(2, $report->orphans['files']);
+        // The file a page attaches has no handle, and stays
+        $this->assertSame(['' => 1, '1080p' => 1], $report->invalidHandles);
     }
 
     #[Test]
@@ -288,6 +307,40 @@ class UpgradeFromV1Test extends TestCase
         // A media's force deletion removes its files and attachments
         Media::query()->findOrFail(1)->forceDelete();
         $this->assertSame(0, DB::table($this->table('medias_pivot'))->where('media_id', 1)->count());
+    }
+
+    #[Test]
+    public function the_migrations_roll_back_after_the_upgrade_added_its_foreign_keys(): void
+    {
+        $this->create1xDatabase();
+        $this->migrate();
+        $this->upgrade();
+        $attachments = DB::table($this->table('medias_pivot'))->count();
+        $this->assertGreaterThan(0, $attachments);
+
+        foreach (array_reverse(InstallCommand::upgradeMigrations()) as $path) {
+            $migration = require $path;
+            if (! is_object($migration) || ! method_exists($migration, 'down')) {
+                $this->fail('The migration has no down().');
+            }
+            $migration->down();
+        }
+
+        // The tables are back to their 1.x columns, without the 2.0 foreign keys
+        $this->assertFalse(Schema::hasColumn($this->table('files'), 'media_id'));
+        $this->assertFalse(Schema::hasColumn($this->table('medias'), 'uid'));
+        $this->assertFalse(Schema::hasColumn($this->table('pipelines'), 'uid'));
+        $keys = fn (string $table) => array_merge(...array_column(Schema::getForeignKeys($this->table($table)), 'columns'));
+        $this->assertSame([], $keys('files'));
+        $this->assertNotContains('pipeline_id', $keys('pipelines_jobs'));
+        $this->assertNotContains('media_id', $keys('medias_pivot'));
+
+        // The 1.x tables and their rows stay: the attachments are 1.x's
+        foreach (['medias', 'medias_pivot', 'files', 'files_pivot', 'pipelines', 'pipelines_jobs', 'metadatas'] as $table) {
+            $this->assertTrue(Schema::hasTable($this->table($table)), $table);
+        }
+        $this->assertSame($attachments, DB::table($this->table('medias_pivot'))->count());
+        $this->assertSame(1, DB::table($this->table('medias_pivot'))->where('media_id', 1)->count());
     }
 
     #[Test]
@@ -441,6 +494,103 @@ class UpgradeFromV1Test extends TestCase
         $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true, '--references' => ['pages.data']]));
         $this->assertMatchesRegularExpression('/pages\.data \.+ 0 references in 0 rows rewritten/', Artisan::output());
         $this->assertSame($rewritten, $this->pageData(1));
+    }
+
+    #[Test]
+    public function the_references_are_written_to_their_own_row_when_the_id_is_a_uuid(): void
+    {
+        $this->create1xDatabase();
+        $this->migrate();
+        // Ids that start with a letter and with a digit, and one row with no reference
+        $documents = [
+            'a1b2c3d4-0000-4000-8000-000000000001' => '{"image":"media://1"}',
+            '1f2e3d4c-0000-4000-8000-000000000002' => '{"image":"media://2"}',
+            'b9c8d7e6-0000-4000-8000-000000000003' => '{"text":"No media"}',
+            '0a0b0c0d-0000-4000-8000-000000000004' => '{"gallery":["media://3","medias://1"]}',
+            'c0ffee00-0000-4000-8000-000000000005' => '{"image":"media://3"}',
+        ];
+        foreach ($documents as $id => $data) {
+            DB::table('documents')->insert(['id' => $id, 'data' => $data]);
+        }
+
+        // Batches of two: rows of a batch and of different batches
+        $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true, '--batch' => 2, '--references' => ['documents.data']]));
+        $this->assertMatchesRegularExpression('/documents\.data \.+ 5 references in 4 rows rewritten/', Artisan::output());
+
+        $expected = [
+            'a1b2c3d4-0000-4000-8000-000000000001' => ['image' => 'media://'.$this->uid(1)],
+            '1f2e3d4c-0000-4000-8000-000000000002' => ['image' => 'media://'.$this->uid(2)],
+            'b9c8d7e6-0000-4000-8000-000000000003' => ['text' => 'No media'],
+            '0a0b0c0d-0000-4000-8000-000000000004' => ['gallery' => ['media://'.$this->uid(3), 'media://'.$this->uid(1)]],
+            'c0ffee00-0000-4000-8000-000000000005' => ['image' => 'media://'.$this->uid(3)],
+        ];
+        $rows = DB::table('documents')->pluck('data', 'id')->all();
+        ksort($rows);
+        ksort($expected);
+        $this->assertSame(array_keys($expected), array_keys($rows));
+        foreach ($expected as $id => $data) {
+            $this->assertIsString($rows[$id]);
+            $this->assertSame($data, json_decode($rows[$id], true), $id);
+        }
+
+        // The rows counted are the rows written: a second run finds nothing
+        $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true, '--references' => ['documents.data']]));
+        $this->assertMatchesRegularExpression('/documents\.data \.+ 0 references in 0 rows rewritten/', Artisan::output());
+    }
+
+    #[Test]
+    public function the_check_lists_the_paths_of_the_references_and_the_rewrite_can_be_limited_to_some(): void
+    {
+        $this->create1xDatabase();
+        // A document of another format, with its own media://1 resolved within it
+        $data = '{"blocks":[{"media":"media://1"},{"media":"medias://2","text":"x"}],"embed":{"format":"other","media":"media://1"}}';
+        DB::table('pages')->where('id', 1)->update(['data' => $data]);
+
+        $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--check' => true, '--references' => ['pages.data']]));
+        $output = Artisan::output();
+        $this->assertMatchesRegularExpression('/pages\.data \.+ 3 references in 1 rows/', $output);
+        $this->assertMatchesRegularExpression('/  pages\.data\.blocks\.\*\.media \.+ 2\s/', $output);
+        $this->assertMatchesRegularExpression('/  pages\.data\.embed\.media \.+ 1\s/', $output);
+
+        $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--check' => true, '--references' => ['pages.data'], '--reference-path' => ['pages.data.blocks.*.media']]));
+        $output = Artisan::output();
+        $this->assertMatchesRegularExpression('/pages\.data \.+ 2 references in 1 rows/', $output);
+        $this->assertStringContainsString('pages.data has references outside --reference-path, left as they are: pages.data.embed.media (1)', $output);
+        $this->assertDoesNotMatchRegularExpression('/data\.embed\.media \.+/', $output);
+
+        $this->migrate();
+        $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true, '--references' => ['pages.data'], '--reference-path' => ['pages.data.blocks.*.media']]));
+        $this->assertMatchesRegularExpression('/pages\.data \.+ 2 references in 1 rows rewritten/', Artisan::output());
+
+        $this->assertEquals(json_decode(str_replace(
+            ['{"media":"media://1"}', '"medias://2"'],
+            ['{"media":"media://'.$this->uid(1).'"}', '"media://'.$this->uid(2).'"'],
+            $data,
+        )), json_decode($this->pageData(1)));
+    }
+
+    #[Test]
+    public function the_reference_paths_name_a_column_of_the_references(): void
+    {
+        $this->create1xDatabase();
+
+        foreach ([['articles.data.image'], ['pages.data'], ['pages.data..image']] as $paths) {
+            $this->assertSame(1, Artisan::call('mediatheque:upgrade', ['--check' => true, '--references' => ['pages.data'], '--reference-path' => $paths]));
+            $this->assertStringContainsString('--reference-path takes a column of --references', Artisan::output());
+        }
+    }
+
+    #[Test]
+    public function a_reference_path_pattern_matches_one_key_per_star(): void
+    {
+        $patterns = [explode('.', 'blocks.*.media'), ['image']];
+
+        $this->assertTrue(ReferenceRewriter::matches(['blocks', '*', 'media'], $patterns));
+        $this->assertTrue(ReferenceRewriter::matches(['blocks', 'fr', 'media'], $patterns));
+        $this->assertTrue(ReferenceRewriter::matches(['image'], $patterns));
+        $this->assertFalse(ReferenceRewriter::matches(['blocks', '*', 'media', 'id'], $patterns));
+        $this->assertFalse(ReferenceRewriter::matches(['blocks', 'media'], $patterns));
+        $this->assertFalse(ReferenceRewriter::matches(['video'], $patterns));
     }
 
     #[Test]

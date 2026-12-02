@@ -32,6 +32,23 @@ jobs:
             - name: Validate composer.json
               run: composer validate --strict
 
+            # Packagist's dist is GitHub's archive of the tag, which leaves out
+            # the paths that .gitattributes marks export-ignore. Applications
+            # get only what they use: a new top-level path fails here until it
+            # is added to the list or to .gitattributes
+            - name: Check the Composer archive's content
+              run: |
+                  expected='CHANGELOG.md
+                  Readme.md
+                  composer.json
+                  config
+                  database
+                  dist
+                  rector.php
+                  src
+                  stubs'
+                  diff <(echo "$expected" | sed 's/^ *//') <(git archive HEAD | tar -t | cut -d/ -f1 | LC_ALL=C sort -u)
+
             - name: Cache Composer downloads
               uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
               with:

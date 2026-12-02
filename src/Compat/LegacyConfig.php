@@ -4,6 +4,7 @@ namespace Folklore\Mediatheque\Compat;
 
 use Folklore\Mediatheque\Exceptions\InvalidPipeline;
 use Folklore\Mediatheque\Pipelines\PipelineDefinition;
+use Folklore\Mediatheque\Support\Docs;
 use Folklore\Mediatheque\Upgrade\LegacyJobs;
 use Illuminate\Support\Arr;
 
@@ -233,7 +234,7 @@ final class LegacyConfig
 
                 case 'routes':
                     if (Arr::get(is_array($value) ? $value : [], 'map') !== null) {
-                        $notices[] = '2.0 has no upload routes: take files in your own routes and call Mediatheque::ingest() (docs/upgrade.md).';
+                        $notices[] = '2.0 has no upload routes: take files in your own routes and call Mediatheque::ingest() ('.Docs::UPGRADE.').';
                     }
                     break;
 
@@ -419,7 +420,7 @@ final class LegacyConfig
             $rendition = LegacyJobs::rendition($options);
 
             if ($rendition === null) {
-                $notices[] = sprintf('The job "%s" of the pipeline "%s" (%s) has no 2.0 operation: write a custom operation of the ffmpeg transcoder (docs/upgrade.md).', $job, $name, LegacyJobs::jobClass($options) ?? 'no class');
+                $notices[] = sprintf('The job "%s" of the pipeline "%s" (%s) has no 2.0 operation: write a custom operation of the ffmpeg transcoder (%s).', $job, $name, LegacyJobs::jobClass($options) ?? 'no class', Docs::UPGRADE);
             } elseif ($rendition['op'] === 'document.thumbnails' && isset($rendition['format']) && $rendition['format'] !== 'png') {
                 $notices[] = sprintf('The job "%s" of the pipeline "%s" made %s images, which 2.0 doesn\'t render: its pages are JPEG images.', $job, $name, is_string($rendition['format']) ? $rendition['format'] : '');
                 unset($rendition['format']);

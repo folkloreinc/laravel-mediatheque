@@ -4,6 +4,7 @@ namespace Folklore\Mediatheque\Console;
 
 use Folklore\Mediatheque\Compat\ConfigConversion;
 use Folklore\Mediatheque\Compat\LegacyConfig;
+use Folklore\Mediatheque\Support\Docs;
 use Folklore\Mediatheque\Support\MediathequeConfig;
 use Folklore\Mediatheque\Support\OwnerlessUsages;
 use Folklore\Mediatheque\Upgrade\Converter;
@@ -46,6 +47,7 @@ class UpgradeCommand extends Command
                             {--file-morph=* : Another morph type that 1.x rows use for files}
                             {--references=* : A JSON column (table.column) whose references to media by id (media://12) are rewritten to their uid}
                             {--reference-key=* : The schemes of those references (default: media and medias)}
+                            {--reference-path=* : Only rewrite the references of a --references column at these paths (table.column.blocks.*.media)}
                             {--accept-unknown-morphs : Convert although metadata of morph types neither media nor files would not be copied}
                             {--accept-json-data-columns : Rewrite --references in columns that a model casts with laravel-json-data\'s JsonDataCast}
                             {--force : Run without asking for confirmation}';
@@ -61,7 +63,7 @@ class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
-        if (($this->option('config') || $this->option('cleanup')) && $this->strings('references') !== []) {
+        if (($this->option('config') || $this->option('cleanup')) && ($this->strings('references') !== [] || $this->strings('reference-path') !== [])) {
             $this->components->error('--references runs with --check or the conversion.');
 
             return self::FAILURE;
@@ -121,7 +123,7 @@ class UpgradeCommand extends Command
      * be rewritten.
      *
      * @param  int<1, max>  $batch
-     * @return array{0: ReferenceRewriter, 1: list<array{0: string, 1: string}>}|null
+     * @return array{0: ReferenceRewriter, 1: list<array{0: string, 1: string, 2: list<string>|null}>}|null
      */
     private function references(LegacyTables $tables, int $batch): ?array
     {
@@ -140,7 +142,48 @@ class UpgradeCommand extends Command
             $columns[] = $column;
         }
 
-        return $this->withoutJsonDataColumns($columns) ? [$rewriter, $columns] : null;
+        $paths = $this->referencePaths($columns);
+        if ($paths === null) {
+            return null;
+        }
+
+        return $this->withoutJsonDataColumns($columns)
+            ? [$rewriter, array_map(fn (array $column) => [$column[0], $column[1], $paths[$column[0].'.'.$column[1]] ?? null], $columns)]
+            : null;
+    }
+
+    /**
+     * A path in a column, as `--reference-path` takes it.
+     */
+    private function referencePath(string $table, string $column, string $path): string
+    {
+        return $table.'.'.$column.($path === '' ? '' : '.'.$path);
+    }
+
+    /**
+     * The path patterns of `--reference-path` by `table.column`, or null when
+     * one doesn't name a column of `--references` (#195).
+     *
+     * @param  list<array{0: string, 1: string}>  $columns
+     * @return array<string, list<string>>|null
+     */
+    private function referencePaths(array $columns): ?array
+    {
+        $names = array_map(fn (array $column) => $column[0].'.'.$column[1], $columns);
+        $paths = [];
+
+        foreach (array_unique($this->strings('reference-path')) as $option) {
+            $path = ReferenceRewriter::parsePath($option);
+            if ($path === null || ! in_array($path[0].'.'.$path[1], $names, true)) {
+                $this->components->error(sprintf('--reference-path takes a column of --references and a path in it, as table.column.blocks.*.media: "%s" isn\'t one.', $option));
+
+                return null;
+            }
+
+            $paths[$path[0].'.'.$path[1]][] = $path[2];
+        }
+
+        return $paths;
     }
 
     /**
@@ -182,7 +225,7 @@ class UpgradeCommand extends Command
     }
 
     /**
-     * @param  array{0: ReferenceRewriter, 1: list<array{0: string, 1: string}>}  $references
+     * @param  array{0: ReferenceRewriter, 1: list<array{0: string, 1: string, 2: list<string>|null}>}  $references
      */
     private function rewriteReferences(array $references, bool $check): void
     {
@@ -194,9 +237,18 @@ class UpgradeCommand extends Command
         $this->newLine();
         $this->components->info($check ? 'References to media by id, rewritten to their uid by the conversion' : 'References to media by id, rewritten to their uid');
 
-        foreach ($columns as [$table, $column]) {
-            $count = $check ? $rewriter->inspect($table, $column) : $rewriter->rewrite($table, $column);
+        foreach ($columns as [$table, $column, $paths]) {
+            $count = $check ? $rewriter->inspect($table, $column, $paths) : $rewriter->rewrite($table, $column, $paths);
             $this->components->twoColumnDetail($table.'.'.$column, sprintf('%d references in %d rows%s', $count->references, $count->rows, $check ? '' : ' rewritten'));
+            // The paths, to compare with what the application declares
+            if ($check) {
+                foreach ($count->paths as $path => $references) {
+                    $this->components->twoColumnDetail('  '.$this->referencePath($table, $column, $path), (string) $references);
+                }
+            }
+            if ($count->outside !== []) {
+                $this->components->warn(sprintf('%s.%s has references outside --reference-path, left as they are: %s', $table, $column, implode(', ', array_map(fn (string $path, int $references) => sprintf('%s (%d)', $this->referencePath($table, $column, $path), $references), array_keys($count->outside), $count->outside))));
+            }
             if ($count->missing !== []) {
                 $this->components->warn(sprintf('%s.%s refers to media that don\'t exist, left as they are: %s', $table, $column, implode(', ', $count->missing)));
             }
@@ -204,7 +256,7 @@ class UpgradeCommand extends Command
     }
 
     /**
-     * @param  array{0: ReferenceRewriter, 1: list<array{0: string, 1: string}>}  $references
+     * @param  array{0: ReferenceRewriter, 1: list<array{0: string, 1: string, 2: list<string>|null}>}  $references
      */
     private function check(LegacyTables $tables, MediathequeConfig $config, Filesystem $files, array $references, OwnerlessUsages $usages): int
     {
@@ -265,7 +317,7 @@ class UpgradeCommand extends Command
     }
 
     /**
-     * @param  array{0: ReferenceRewriter, 1: list<array{0: string, 1: string}>}  $references
+     * @param  array{0: ReferenceRewriter, 1: list<array{0: string, 1: string, 2: list<string>|null}>}  $references
      */
     private function convert(Converter $converter, LegacyTables $tables, array $references, OwnerlessUsages $usages): int
     {
@@ -385,7 +437,7 @@ class UpgradeCommand extends Command
         }
 
         if ($conversion->unmappedOptions !== []) {
-            $this->components->warn(sprintf('These options of 1.x jobs have no 2.0 option, and are dropped: %s. Check the renditions of the rewritten file (docs/upgrade.md).', implode(', ', $conversion->unmappedOptions)));
+            $this->components->warn(sprintf('These options of 1.x jobs have no 2.0 option, and are dropped: %s. Check the renditions of the rewritten file (%s).', implode(', ', $conversion->unmappedOptions), Docs::UPGRADE));
         }
 
         $unread = array_values(array_diff($file->variables, $conversion->env));

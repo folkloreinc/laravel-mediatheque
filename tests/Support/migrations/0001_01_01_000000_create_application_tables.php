@@ -37,10 +37,17 @@ return new class extends Migration
             $table->id();
             $table->json('data')->nullable();
         });
+
+        // JSON data on a model keyed by uuid
+        Schema::create('documents', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->json('data')->nullable();
+        });
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('documents');
         Schema::dropIfExists('articles');
         Schema::dropIfExists('pages');
         Schema::dropIfExists('posts');
