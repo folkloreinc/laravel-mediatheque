@@ -2,7 +2,7 @@
 
 namespace Folklore\Mediatheque\Tests;
 
-use Folklore\Mediatheque\Console\InstallCommand;
+use Folklore\Mediatheque\Support\Migrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 
@@ -22,6 +22,6 @@ abstract class DatabaseTestCase extends TestCase
             return;
         }
 
-        $this->loadMigrationsFrom([...InstallCommand::migrations(), self::applicationMigrations()]);
+        $this->loadMigrationsFrom([...Migrations::paths(), self::applicationMigrations()]);
     }
 }

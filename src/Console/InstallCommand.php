@@ -5,6 +5,7 @@ namespace Folklore\Mediatheque\Console;
 use Folklore\Mediatheque\Exceptions\InvalidConfig;
 use Folklore\Mediatheque\Support\Docs;
 use Folklore\Mediatheque\Support\MediathequeConfig;
+use Folklore\Mediatheque\Support\Migrations;
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Date;
@@ -162,26 +163,15 @@ class InstallCommand extends Command
     }
 
     /**
-     * The package's migrations, in the order they run. A later alpha adds
-     * its own at the end.
-     *
-     * Their file names start with a timestamp, so a migrator that loads them
-     * from the package, as tests do, runs them in this order too. They are
-     * published under their name without it, with a fresh one.
+     * The package's migrations, in the order they run: `Migrations::paths()`,
+     * the public way to read them. They are published under their name
+     * without the timestamp, with a fresh one.
      *
      * @return list<string>
      */
     public static function migrations(): array
     {
-        return array_map(fn (string $name) => self::packagePath('database/migrations/'.$name), [
-            '2026_10_16_000000_create_mediatheque_tables.php',
-            '2026_10_21_000000_update_mediatheque_tables_for_monitoring.php',
-            '2026_10_21_000001_drop_mediatheque_uploads_table.php',
-            '2026_10_22_000000_create_mediatheque_medias_pivot_table.php',
-            '2026_10_25_000000_add_transform_to_mediatheque_medias_table.php',
-            '2026_10_26_000000_use_jsonb_in_mediatheque_tables_on_postgresql.php',
-            '2026_10_28_000000_make_mediatheque_progress_nullable.php',
-        ]);
+        return Migrations::paths();
     }
 
     /**

@@ -591,6 +591,15 @@ Event::assertDispatched(RenditionProgressed::class);
 
 The fake stores files on fake disks, returns probe fixtures, and completes renditions with placeholder files, without ffmpeg, a database or a queue worker. It dispatches the package's events, and reports renditions through an in-memory recorder that passes the same contract tests as the package's recorder (`tests/Contracts/`). The fake binds the `Mediatheque`, `Ingestor`, `Recorder`, `Prober` and `UrlGenerator` contracts. A `Source::url()` downloads nothing: the fake applies the URL guard's rules that need no DNS (the scheme, credentials, port, the form of the host, the list of hosts, and the address of a host that is an IP), rejects the others with `forbidden_url` as the package does, and takes the mime from the URL's extension. It resolves no host name, so a host name that would resolve to a private address passes in the fake; the package's own tests cover that check.
 
+Tests that need the package's tables, such as the test cases of a package built on it, load its migrations from `Support\Migrations::paths()`, in the order they run, rather than publishing them:
+
+```php
+protected function defineDatabaseMigrations(): void
+{
+    $this->loadMigrationsFrom(Migrations::paths());
+}
+```
+
 ## Extension
 
 - **Models.** `Media`, `File`, `PipelineRun` and `PipelineJob` are bound to contracts and set in the config (`models.media`…). Applications extend them to add columns, scopes and relations. The contracts are methods; the Eloquent relations have other names (`mediaFiles()`, `pipelineJobs()`…, [decisions/0014](decisions/0014-run-outcomes-and-model-contracts.md)).
