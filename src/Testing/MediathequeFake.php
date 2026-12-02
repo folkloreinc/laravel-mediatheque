@@ -49,6 +49,8 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Filesystem\Factory as Filesystems;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\File as LocalFile;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -91,6 +93,9 @@ class MediathequeFake implements Fake, Mediatheque
     private readonly FakeProber $prober;
 
     private readonly FakeIngestor $ingestor;
+
+    /** @var (Closure(Builder<covariant Model>, string): mixed)|null */
+    private ?Closure $monitoringScope = null;
 
     public function __construct(
         private readonly Config $config,
@@ -527,6 +532,15 @@ class MediathequeFake implements Fake, Mediatheque
         return true;
     }
 
+    /**
+     * The fake has no monitoring: it keeps the scope and reads nothing with
+     * it.
+     */
+    public function monitoringScope(?Closure $scope): void
+    {
+        $this->monitoringScope = $scope;
+    }
+
     public function refresh(PipelineRun $run): bool
     {
         $run = $this->findRun($run);
@@ -660,6 +674,15 @@ class MediathequeFake implements Fake, Mediatheque
         }
 
         PHPUnit::assertGreaterThan(0, $count, 'No matching media was ingested.');
+    }
+
+    /**
+     * Assert that the application set a monitoring scope, as a tenant
+     * middleware does, or set none.
+     */
+    public function assertMonitoringScoped(bool $scoped = true): void
+    {
+        PHPUnit::assertSame($scoped, $this->monitoringScope !== null, $scoped ? 'No monitoring scope was set.' : 'A monitoring scope was set.');
     }
 
     /**

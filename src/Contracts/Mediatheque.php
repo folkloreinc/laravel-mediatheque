@@ -2,6 +2,7 @@
 
 namespace Folklore\Mediatheque\Contracts;
 
+use Closure;
 use Folklore\Mediatheque\Contracts\Models\Media;
 use Folklore\Mediatheque\Contracts\Models\PipelineRun;
 use Folklore\Mediatheque\Enums\ImportMode;
@@ -10,6 +11,8 @@ use Folklore\Mediatheque\Exceptions\FileRejected;
 use Folklore\Mediatheque\Ingest\IngestOptions;
 use Folklore\Mediatheque\Ingest\Source;
 use Folklore\Mediatheque\References\MediaReference;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 
@@ -165,4 +168,18 @@ interface Mediatheque
      * for a media that isn't `failed`, or that was probed.
      */
     public function probeAgain(Media $media): bool;
+
+    /**
+     * Narrow what monitoring reads (docs/decisions/0017): the closure
+     * receives a query of media, with the kind `media`, without the
+     * application's global scopes. Runs and renditions are narrowed through
+     * their media. Null removes the scope.
+     *
+     * The scope lasts as long as the request or the job that sets it: set
+     * it in a middleware, or where each job starts, never once at boot for
+     * a long-lived worker.
+     *
+     * @param  (Closure(Builder<covariant Model>, string): mixed)|null  $scope
+     */
+    public function monitoringScope(?Closure $scope): void;
 }

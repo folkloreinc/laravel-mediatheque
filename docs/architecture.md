@@ -649,6 +649,8 @@ The queries ignore the application's global scopes, as the package's workers do.
 Mediatheque::monitoringScope(fn (Builder $query, string $model) => $query->where('tenant_id', $tenant->id));
 ```
 
+The scope lasts as long as the request or the job that sets it: `Monitoring` is a scoped binding, which Octane and the queue worker forget between two requests or jobs. Set it where each request or job starts (a tenant middleware), not once when the application boots. `monitoringScope()` writes it to the current container's `Monitoring`, so a manager resolved before an Octane request still scopes that request. `Mediatheque::fake()` keeps the scope without reading anything with it: `assertMonitoringScoped()` checks that one was set ([#181](https://github.com/folkloreinc/laravel-mediatheque/issues/181)).
+
 ### The dashboard
 
 A precompiled React SPA, shipped in `dist/` and built from `dashboard/`, on `@panneau/ui` at an exact version ([decisions/0017](decisions/0017-monitoring-dashboard.md)). It shows an overview (media by status, runs in progress and stuck, what ended in the period, storage, runs per hour, durations), runs with their filters and details, and failures, and acts on runs. It polls: every 5 seconds while something is in progress, every 30 otherwise.
