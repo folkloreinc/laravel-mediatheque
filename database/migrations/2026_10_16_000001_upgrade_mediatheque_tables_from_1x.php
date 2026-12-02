@@ -166,6 +166,13 @@ return new class extends Migration
     {
         $prefix = $this->prefix();
 
+        // The foreign keys that `mediatheque:upgrade` adds once the data is
+        // converted: MySQL refuses to drop the indexes and columns they use
+        // while they are there (#154)
+        $this->dropForeignKeys($prefix.'files', 'media_id');
+        $this->dropForeignKeys($prefix.'pipelines_jobs', 'pipeline_id');
+        $this->dropForeignKeys($prefix.'medias_pivot', 'media_id');
+
         Schema::table($prefix.'files', function (Blueprint $table) {
             $table->dropForeign(['pipeline_job_id']);
             $table->dropIndex(['media_id', 'handle', 'index']);
@@ -189,6 +196,28 @@ return new class extends Migration
             $table->dropUnique(['uid']);
             $table->dropIndex(['status']);
             $table->dropColumn(['uid', 'status', 'visibility', 'metadata', 'derived_from_id', 'deleted_at']);
+        });
+    }
+
+    /**
+     * Drop the foreign keys of a column, if the table has any.
+     */
+    private function dropForeignKeys(string $table, string $column): void
+    {
+        if (! Schema::hasTable($table)) {
+            return;
+        }
+
+        $keys = array_filter(Schema::getForeignKeys($table), fn (array $key) => $key['columns'] === [$column]);
+        if ($keys === []) {
+            return;
+        }
+
+        // SQLite's foreign keys have no name: they are dropped by column
+        Schema::table($table, function (Blueprint $blueprint) use ($keys, $column) {
+            foreach ($keys as $key) {
+                $blueprint->dropForeign(is_string($key['name']) && $key['name'] !== '' ? $key['name'] : [$column]);
+            }
         });
     }
 

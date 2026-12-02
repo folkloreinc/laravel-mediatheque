@@ -38,6 +38,7 @@ class PruneCommand extends Command
 
     protected $signature = 'mediatheque:prune
                             {--usages : Also delete the usages of models that no longer exist}
+                            {--accept-missing-owner-types : With --usages, also when none of the models of a morph type exists}
                             {--dry-run : List what would be deleted, and delete nothing}';
 
     protected $description = 'Force-delete media deleted long ago, and delete old pipeline runs';
@@ -62,8 +63,14 @@ class PruneCommand extends Command
         );
 
         if ($this->option('usages')) {
-            $usages = $dryRun ? OwnerlessUsages::make(self::BATCH)->inspect() : OwnerlessUsages::make(self::BATCH)->remove();
-            $this->components->twoColumnDetail($verb.' usages of models that no longer exist', (string) array_sum($usages['missing']));
+            $usages = $dryRun ? OwnerlessUsages::make(self::BATCH)->inspect() : OwnerlessUsages::make(self::BATCH)->remove((bool) $this->option('accept-missing-owner-types'));
+            $this->components->twoColumnDetail($verb.' usages of models that no longer exist', (string) array_sum(array_diff_key($usages['missing'], $dryRun && ! $this->option('accept-missing-owner-types') ? array_flip($usages['refused']) : [])));
+            foreach ($usages['missing'] as $type => $count) {
+                $this->components->twoColumnDetail('  '.$type, sprintf('%d of %d rows', $count, $usages['rows'][$type] ?? $count));
+            }
+            if ($usages['refused'] !== []) {
+                $this->components->warn(sprintf('No model exists for any usage of %s: they are left. Check that the type still names the models that wrote them, then pass --accept-missing-owner-types.', implode(', ', $usages['refused'])));
+            }
             foreach ($usages['unresolved'] as $type => $count) {
                 $this->components->warn(sprintf('%d usages of %s, which is no model, are left.', $count, $type));
             }
