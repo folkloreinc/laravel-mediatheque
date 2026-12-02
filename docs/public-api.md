@@ -1,7 +1,7 @@
 # Public API of 2.0
 
 - Status: **decided** on 2026-12-02 ([#181](https://github.com/folkloreinc/laravel-mediatheque/issues/181)): the statuses below, as amended by the [decisions](#decided). The marking in code (`@internal`, boot checks, contract changes) comes in later pull requests; until then, the code is as described.
-- References: `v2.x` at `104a8d4` (after #192, #193, #196, #197, #198). Line numbers are those of that commit.
+- References: `v2.x` at `104a8d4` (after #192, #193, #196, #197, #198). Line numbers are those of that commit. Two files added since, `Support/Docs` and `Support/OwnerlessUsages` (#149), are in the tables.
 
 Once 2.0 is tagged, semver covers the public API: a break of it waits for 3.0. Today nothing says what that API is. 9 classes of the 210 files of `src/` are marked `@internal` (and 2 methods), so every other class, including the Eloquent recorder, the pipeline runner and the config reader, would be frozen by the tag.
 
@@ -24,7 +24,7 @@ Statuses below: **Public**, **Extension** (public for extension: subclassing is 
 
 ## Classes
 
-210 files: **104 Public** (5 of them by name only, the jobs), **7 Extension**, **99 Internal** (9 already marked; 2 more methods are marked in classes that become internal anyway).
+212 files: **104 Public** (5 of them by name only, the jobs), **7 Extension**, **101 Internal** (10 already marked; 2 more methods are marked in classes that become internal anyway).
 
 ### `Contracts/` (13)
 
@@ -36,7 +36,7 @@ Statuses below: **Public**, **Extension** (public for extension: subclassing is 
 | `Recorder` | Public | Drivers report through it (`laravel-eclair`) |
 | `Transcoder` | Public | Implemented by drivers (`laravel-eclair`) |
 | `UrlGenerator` | Public | Bound; documented to be replaced |
-| `UrlSigner` | Public | Planned extension point (#129) |
+| `UrlSigner` | Public | Set by disk in `urls.signers`; the application writes it (#129) |
 | `Models/Media`, `Models/File`, `Models/PipelineRun`, `Models/PipelineJob` | Public | Every event and public method speaks them. `PipelineRun` lacks what the package reads ([below](#pipelinerun-methods-off-the-contract)) |
 | `Type/Factory`, `Type/Type` | Public, deprecated | 1.x API kept until 3.0 ([upgrade.md](upgrade.md)) |
 
@@ -148,7 +148,7 @@ All **Public**: `MediathequeException`, `FileRejected`, `InvalidConfig`, `Invali
 | `Monitoring` | Public | Documented as the read model "an application's own views read" ([architecture.md](architecture.md#monitoring)). **Internal:** `scopeUsing()` (use `Mediatheque::monitoringScope()`) |
 | `Overview`, `Page`, `Period`, `RunFilters`, `FailureGroup`, `RenditionDurations`, `Throughput` | Public | Its arguments and results |
 
-### `Support/` (10)
+### `Support/` (12)
 
 | Class | Status | Reason |
 |---|---|---|
@@ -159,6 +159,8 @@ All **Public**: `MediathequeException`, `FileRejected`, `InvalidConfig`, `Invali
 | `MediathequeConfig` | Public, subset (D3) | Panneau reads `types()`, `type()`, `maxSize()`; 0027 tells custom operations to use `binary()`. Public: those four only. **Internal:** every other method, `pipelines()` and `pipeline()` included |
 | `Traits/HasMedias` | Public, deprecated | 1.x name, alias until 3.0 |
 | `Binaries`, `ConfigMerger`, `LocalCopy`, `LocalFiles` | Internal | |
+| `Docs` | Internal | Links to the docs in messages |
+| `OwnerlessUsages` | Internal (already) | Behind `mediatheque:upgrade` and `mediatheque:prune --usages` (#149) |
 
 ### `Concerns/` (1)
 
