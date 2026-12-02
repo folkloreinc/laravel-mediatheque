@@ -1,6 +1,25 @@
-# The dashboard's sources stay out of the Composer archive: applications get
-# the bundle in dist/, built and committed by the package.
+# What stays out of the Composer archive: applications get src/, config/,
+# database/, dist/, stubs/, rector.php, the README and the CHANGELOG. CI
+# checks the archive's top-level entries, so a new folder doesn't slip in.
+
+# The dashboard's sources: applications get the bundle in dist/, built and
+# committed by the package
 /dashboard export-ignore
+
+# Tests, docs and the tools of the repository
+/tests export-ignore
+/docs export-ignore
+/.github export-ignore
+/.editorconfig export-ignore
+/.git-blame-ignore-revs export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
+/composer-require-checker.json export-ignore
+/phpstan.neon.dist export-ignore
+/phpunit.xml.dist export-ignore
+/pint.json export-ignore
 
 # Built files: no line-ending changes, and folded in diffs
 /dist/** -text linguist-generated
