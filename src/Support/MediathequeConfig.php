@@ -141,23 +141,23 @@ final class MediathequeConfig
     }
 
     /**
-     * What URL imports may download (`ingest.urls`, docs/decisions/0032).
+     * What URL imports may download (`ingest.downloads`, docs/decisions/0032).
      */
     public function urlPolicy(): UrlPolicy
     {
-        $hosts = $this->config->get('mediatheque.ingest.urls.hosts');
+        $hosts = $this->config->get('mediatheque.ingest.downloads.hosts');
         if ($hosts !== null && (! is_array($hosts) || ! array_is_list($hosts) || array_filter($hosts, fn (mixed $host) => ! is_string($host) || $host === '') !== [])) {
-            throw InvalidConfig::at('ingest.urls.hosts', 'expected a list of host names, or null for any public host');
+            throw InvalidConfig::at('ingest.downloads.hosts', 'expected a list of host names, or null for any public host');
         }
 
-        $allowHttp = $this->config->get('mediatheque.ingest.urls.allow_http', false);
+        $allowHttp = $this->config->get('mediatheque.ingest.downloads.allow_http', false);
         if (! is_bool($allowHttp)) {
-            throw InvalidConfig::at('ingest.urls.allow_http', 'expected true or false');
+            throw InvalidConfig::at('ingest.downloads.allow_http', 'expected true or false');
         }
 
-        $redirects = $this->config->get('mediatheque.ingest.urls.redirects', 3);
+        $redirects = $this->config->get('mediatheque.ingest.downloads.redirects', 3);
         if (! is_int($redirects) || $redirects < 0) {
-            throw InvalidConfig::at('ingest.urls.redirects', 'expected 0 or a positive integer');
+            throw InvalidConfig::at('ingest.downloads.redirects', 'expected 0 or a positive integer');
         }
 
         /** @var list<string>|null $hosts */
@@ -165,9 +165,9 @@ final class MediathequeConfig
             hosts: $hosts,
             allowHttp: $allowHttp,
             redirects: $redirects,
-            timeout: $this->positiveInt('ingest.urls.timeout', 120),
-            connectTimeout: $this->positiveInt('ingest.urls.connect_timeout', 10),
-            maxSize: self::size('ingest.urls.max_size', $this->config->get('mediatheque.ingest.urls.max_size', UrlPolicy::MAX_SIZE)),
+            timeout: $this->positiveInt('ingest.downloads.timeout', 120),
+            connectTimeout: $this->positiveInt('ingest.downloads.connect_timeout', 10),
+            maxSize: self::size('ingest.downloads.max_size', $this->config->get('mediatheque.ingest.downloads.max_size', UrlPolicy::MAX_SIZE)),
         );
     }
 

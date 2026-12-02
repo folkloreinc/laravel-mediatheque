@@ -78,7 +78,7 @@ final readonly class Source
      * A file to download, behind the SSRF guard (docs/decisions/0032): when
      * it is ingested, the file is downloaded before the media is created.
      *
-     * @param  list<string>|null  $hosts  The hosts it may be downloaded from, with their subdomains, instead of `mediatheque.ingest.urls.hosts`
+     * @param  list<string>|null  $hosts  The hosts it may be downloaded from, with their subdomains, instead of `mediatheque.ingest.downloads.hosts`
      */
     public static function url(string $url, ?string $filename = null, ?array $hosts = null): self
     {
