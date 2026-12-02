@@ -33,7 +33,7 @@ use Throwable;
 /**
  * Replaces a media's original (docs/decisions/0019), on the Eloquent models.
  *
- * 1. The file is read and validated as ingest does (MediaIngestor), and a
+ * 1. The file is read and validated as ingest does (IncomingFiles), and a
  *    file of another type is refused unless the type may change. A rejected
  *    file changes nothing.
  * 2. A file that is the original already changes nothing: same checksum,
@@ -48,13 +48,16 @@ use Throwable;
  * 5. Once committed: the previous files are deleted in a queued job, the
  *    canceled runs' transcoders are asked to stop them, `OriginalReplaced`
  *    is dispatched, and the probe queued; the pipeline follows it.
+ *
+ * It does not go through the bound `Ingestor`: an application that binds
+ * its own changes `ingest()`, not `replaceOriginal()`.
  */
 class OriginalReplacer
 {
     public const string CANCELED_REASON = 'The media\'s original was replaced.';
 
     public function __construct(
-        private readonly MediaIngestor $ingestor,
+        private readonly IncomingFiles $incoming,
         private readonly MediathequeConfig $config,
         private readonly PathFormatter $paths,
         private readonly Filesystems $filesystems,
@@ -75,7 +78,7 @@ class OriginalReplacer
             throw new InvalidArgumentException(sprintf('The original of %s can\'t be replaced: it is not an Eloquent media.', $media->uid()));
         }
 
-        return $this->ingestor->accept($source, function (IncomingFile $file) use ($media, $options, $allowTypeChange) {
+        return $this->incoming->accept($source, function (IncomingFile $file) use ($media, $options, $allowTypeChange) {
             if ($file->type->name !== $media->type() && ! $allowTypeChange) {
                 throw FileRejected::because(RejectionReason::TypeChanged, sprintf(
                     'The file "%s" is a %s, and %s is a %s: its type can\'t change.',
@@ -109,7 +112,7 @@ class OriginalReplacer
         // The path is the same for the same file, so it can be one a row
         // still records: a file that was already there is never deleted here
         $existed = $this->filesystems->disk($disk)->exists($path);
-        $this->ingestor->write($file, $disk, $path, $media->visibility());
+        $this->incoming->write($file, $disk, $path, $media->visibility());
 
         try {
             $connection = $this->database->connection($media->getConnectionName());
@@ -246,7 +249,7 @@ class OriginalReplacer
             'type' => $file->type->name,
             'name' => $options->name ?? $media->name(),
             'status' => MediaStatus::Pending,
-            'metadata' => MediaIngestor::metadata($file, $checksum),
+            'metadata' => IncomingFiles::metadata($file, $checksum),
         ])->save();
 
         $media->setRelation('mediaFiles', $media->newCollection([$original]));

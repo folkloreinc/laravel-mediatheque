@@ -2,7 +2,7 @@
 
 namespace Folklore\Mediatheque\Tests\Feature\Support;
 
-use Folklore\Mediatheque\Console\InstallCommand;
+use Folklore\Mediatheque\Support\Migrations;
 use Folklore\Mediatheque\Support\OwnerlessUsages;
 use Folklore\Mediatheque\Tests\Concerns\CreatesMedia;
 use Folklore\Mediatheque\Tests\Support\Document;
@@ -38,7 +38,7 @@ class OwnerlessUsagesStringKeysTest extends TestCase
 
         $this->startFromAnEmptyDatabase();
         Builder::defaultMorphKeyType('uuid');
-        Artisan::call('migrate', ['--path' => [...InstallCommand::migrations(), self::applicationMigrations()], '--realpath' => true]);
+        Artisan::call('migrate', ['--path' => [...Migrations::paths(), self::applicationMigrations()], '--realpath' => true]);
         if (DB::getDriverName() === 'pgsql') {
             // As a string column keeps them: a uuid column would lowercase
             // the ids it stores

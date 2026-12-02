@@ -3,7 +3,9 @@
 namespace Folklore\Mediatheque\Tests\Feature\Ingest;
 
 use Closure;
+use Folklore\Mediatheque\Contracts\Ingestor;
 use Folklore\Mediatheque\Contracts\Models\File as FileContract;
+use Folklore\Mediatheque\Contracts\Models\Media as MediaContract;
 use Folklore\Mediatheque\Contracts\Recorder;
 use Folklore\Mediatheque\Enums\JobStatus;
 use Folklore\Mediatheque\Enums\MediaStatus;
@@ -17,6 +19,7 @@ use Folklore\Mediatheque\Events\PipelineCanceled;
 use Folklore\Mediatheque\Exceptions\FileRejected;
 use Folklore\Mediatheque\Facades\Mediatheque;
 use Folklore\Mediatheque\Ingest\IngestOptions;
+use Folklore\Mediatheque\Ingest\MediaIngestor;
 use Folklore\Mediatheque\Ingest\OriginalReplacer;
 use Folklore\Mediatheque\Ingest\Source;
 use Folklore\Mediatheque\Jobs\DeleteStoredFiles;
@@ -514,5 +517,45 @@ class OriginalReplacerTest extends DatabaseTestCase
         $this->assertSame(['h264', 'original', 'poster', 'thumbnails'], $media->files()->map(fn (FileContract $file) => $file->handle())->all());
         $this->assertSame([], array_intersect($before, $media->files()->map(fn (FileContract $file) => $file->path())->all()));
         $this->assertCount(2, PipelineRun::query()->where('name', 'video')->get());
+    }
+
+    #[Test]
+    public function replacing_an_original_does_not_go_through_an_ingestor_the_application_binds(): void
+    {
+        $media = Mediatheque::ingest($this->upload('media/image.jpg', 'photo.jpg'));
+        $this->assertInstanceOf(Media::class, $media);
+        $previous = $media->original()?->path();
+
+        $ingestor = new class implements Ingestor
+        {
+            public int $calls = 0;
+
+            public function ingest(Source $source, IngestOptions $options = new IngestOptions): MediaContract
+            {
+                $this->calls++;
+
+                throw new RuntimeException('The application\'s ingestor is not called.');
+            }
+        };
+        app()->instance(Ingestor::class, $ingestor);
+        $this->assertNotInstanceOf(MediaIngestor::class, app(Ingestor::class));
+
+        Mediatheque::replaceOriginal($media, $this->upload('media/image.jpg', 'new.jpg', 'new'));
+
+        $this->assertSame(0, $ingestor->calls, 'replaceOriginal() changes the media in place, without the bound Ingestor.');
+        $original = $media->original();
+        $this->assertInstanceOf(File::class, $original);
+        $this->assertNotSame($previous, $original->path());
+        $this->assertSame([MediaStatus::Pending, 'new.jpg'], [$media->status(), $original->name]);
+        Storage::disk('public')->assertExists((string) $original->path());
+        $this->assertSame(1, Media::query()->count(), 'No media is created.');
+
+        try {
+            Mediatheque::replaceOriginal($media, $this->upload('media/test.mp4', 'clip.mp4'));
+            $this->fail('A file of another type is rejected.');
+        } catch (FileRejected $exception) {
+            $this->assertSame(RejectionReason::TypeChanged, $exception->reason);
+        }
+        $this->assertSame(0, $ingestor->calls, 'A file is validated as ingest does, without the bound Ingestor.');
     }
 }
