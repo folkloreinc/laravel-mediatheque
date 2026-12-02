@@ -34,9 +34,30 @@ return new class extends Migration
         });
     }
 
+    /**
+     * Drops the table only if this migration created it: on a project
+     * upgraded from 1.x, the table is 1.x's, holds every attachment, and
+     * stays. The migration can't remember which it was, so it reads the
+     * table: only the 2.0 table has the unique index on the usage (#154).
+     */
     public function down(): void
     {
-        Schema::dropIfExists($this->prefix().'medias_pivot');
+        $table = $this->prefix().'medias_pivot';
+
+        if (Schema::hasTable($table) && $this->createdHere($table)) {
+            Schema::drop($table);
+        }
+    }
+
+    private function createdHere(string $table): bool
+    {
+        foreach (Schema::getIndexes($table) as $index) {
+            if ($index['unique'] && $index['columns'] === ['morphable_type', 'morphable_id', 'handle', 'media_id']) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function prefix(): string

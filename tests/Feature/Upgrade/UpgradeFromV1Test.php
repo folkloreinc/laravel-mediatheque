@@ -292,6 +292,40 @@ class UpgradeFromV1Test extends TestCase
     }
 
     #[Test]
+    public function the_migrations_roll_back_after_the_upgrade_added_its_foreign_keys(): void
+    {
+        $this->create1xDatabase();
+        $this->migrate();
+        $this->upgrade();
+        $attachments = DB::table($this->table('medias_pivot'))->count();
+        $this->assertGreaterThan(0, $attachments);
+
+        foreach (array_reverse(InstallCommand::upgradeMigrations()) as $path) {
+            $migration = require $path;
+            if (! is_object($migration) || ! method_exists($migration, 'down')) {
+                $this->fail('The migration has no down().');
+            }
+            $migration->down();
+        }
+
+        // The tables are back to their 1.x columns, without the 2.0 foreign keys
+        $this->assertFalse(Schema::hasColumn($this->table('files'), 'media_id'));
+        $this->assertFalse(Schema::hasColumn($this->table('medias'), 'uid'));
+        $this->assertFalse(Schema::hasColumn($this->table('pipelines'), 'uid'));
+        $keys = fn (string $table) => array_merge(...array_column(Schema::getForeignKeys($this->table($table)), 'columns'));
+        $this->assertSame([], $keys('files'));
+        $this->assertNotContains('pipeline_id', $keys('pipelines_jobs'));
+        $this->assertNotContains('media_id', $keys('medias_pivot'));
+
+        // The 1.x tables and their rows stay: the attachments are 1.x's
+        foreach (['medias', 'medias_pivot', 'files', 'files_pivot', 'pipelines', 'pipelines_jobs', 'metadatas'] as $table) {
+            $this->assertTrue(Schema::hasTable($this->table($table)), $table);
+        }
+        $this->assertSame($attachments, DB::table($this->table('medias_pivot'))->count());
+        $this->assertSame(1, DB::table($this->table('medias_pivot'))->where('media_id', 1)->count());
+    }
+
+    #[Test]
     public function the_upgrade_resumes_in_batches_and_changes_nothing_the_second_time(): void
     {
         $this->create1xDatabase();
