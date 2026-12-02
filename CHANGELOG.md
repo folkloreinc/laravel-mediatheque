@@ -6,8 +6,13 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 ## [Unreleased]
 
+### Breaking changes
+
+- `UrlSigner::sign()` takes a third parameter, `?string $contentDisposition = null`: the `Content-Disposition` header of a temporary URL that downloads its file. A signer written for an earlier alpha adds it to its signature; one whose CDN can't set the header ignores it (#129).
+
 ### Added
 
+- `urls.signers` sets a `UrlSigner` for a disk, for CDNs that sign their own URLs: the temporary URLs of that disk's files are its `url` (the CDN) signed by it, with the `Content-Disposition` of a download, instead of the disk's own signature. No signer ships with the package ([decisions/0007](docs/decisions/0007-visibility-and-urls.md), #129).
 - `mediatheque:upgrade` removes the usages (rows of `medias_pivot`) of models that no longer exist, which 1.x `HasMedias` kept when a model was deleted and which kept their media in use for ever, and `--check` lists them by morph type. Owners are read without global scopes, so a soft-deleted owner keeps its usages; the rows of a morph type that resolves to no model are listed and left. `mediatheque:prune --usages` removes the same rows later, for those an import or a raw delete left (#149).
 - `ingest()` accepts `Source::url()`: the file is downloaded before the media is created, behind an SSRF guard configured in `mediatheque.ingest.urls`. `https` only by default, no credentials or custom port, an optional list of hosts and their subdomains (`hosts`, or `Source::url($url, hosts: [...])` for one call), public IPv4 and IPv6 addresses only, checked after resolving the host and pinned for the connection, each redirect checked again (`redirects`, 3 by default), the download stopped once it is larger than the largest `max_size` of the types, and a `timeout`. A refused URL is rejected with `forbidden_url` ([decisions/0032](docs/decisions/0032-url-imports-and-the-ssrf-guard.md), #91).
 
