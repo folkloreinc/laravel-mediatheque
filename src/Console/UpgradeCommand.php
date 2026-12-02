@@ -4,6 +4,7 @@ namespace Folklore\Mediatheque\Console;
 
 use Folklore\Mediatheque\Compat\ConfigConversion;
 use Folklore\Mediatheque\Compat\LegacyConfig;
+use Folklore\Mediatheque\Support\Docs;
 use Folklore\Mediatheque\Support\MediathequeConfig;
 use Folklore\Mediatheque\Upgrade\Converter;
 use Folklore\Mediatheque\Upgrade\Inspector;
@@ -150,11 +151,11 @@ class UpgradeCommand extends Command
     }
 
     /**
-     * A path in a column, as `--reference-path` takes it after the table.
+     * A path in a column, as `--reference-path` takes it.
      */
-    private function referencePath(string $column, string $path): string
+    private function referencePath(string $table, string $column, string $path): string
     {
-        return $path === '' ? $column : $column.'.'.$path;
+        return $table.'.'.$column.($path === '' ? '' : '.'.$path);
     }
 
     /**
@@ -240,11 +241,11 @@ class UpgradeCommand extends Command
             // The paths, to compare with what the application declares
             if ($check) {
                 foreach ($count->paths as $path => $references) {
-                    $this->components->twoColumnDetail('  '.$this->referencePath($column, $path), (string) $references);
+                    $this->components->twoColumnDetail('  '.$this->referencePath($table, $column, $path), (string) $references);
                 }
             }
             if ($count->outside !== []) {
-                $this->components->warn(sprintf('%s.%s has references outside --reference-path, left as they are: %s', $table, $column, implode(', ', array_map(fn (string $path, int $references) => sprintf('%s (%d)', $this->referencePath($column, $path), $references), array_keys($count->outside), $count->outside))));
+                $this->components->warn(sprintf('%s.%s has references outside --reference-path, left as they are: %s', $table, $column, implode(', ', array_map(fn (string $path, int $references) => sprintf('%s (%d)', $this->referencePath($table, $column, $path), $references), array_keys($count->outside), $count->outside))));
             }
             if ($count->missing !== []) {
                 $this->components->warn(sprintf('%s.%s refers to media that don\'t exist, left as they are: %s', $table, $column, implode(', ', $count->missing)));
@@ -430,7 +431,7 @@ class UpgradeCommand extends Command
         }
 
         if ($conversion->unmappedOptions !== []) {
-            $this->components->warn(sprintf('These options of 1.x jobs have no 2.0 option, and are dropped: %s. Check the renditions of the rewritten file (docs/upgrade.md).', implode(', ', $conversion->unmappedOptions)));
+            $this->components->warn(sprintf('These options of 1.x jobs have no 2.0 option, and are dropped: %s. Check the renditions of the rewritten file (%s).', implode(', ', $conversion->unmappedOptions), Docs::UPGRADE));
         }
 
         $unread = array_values(array_diff($file->variables, $conversion->env));

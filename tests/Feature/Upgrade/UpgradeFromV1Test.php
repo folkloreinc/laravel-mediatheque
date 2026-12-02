@@ -549,13 +549,13 @@ class UpgradeFromV1Test extends TestCase
         $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--check' => true, '--references' => ['pages.data']]));
         $output = Artisan::output();
         $this->assertMatchesRegularExpression('/pages\.data \.+ 3 references in 1 rows/', $output);
-        $this->assertMatchesRegularExpression('/data\.blocks\.\*\.media \.+ 2\s/', $output);
-        $this->assertMatchesRegularExpression('/data\.embed\.media \.+ 1\s/', $output);
+        $this->assertMatchesRegularExpression('/  pages\.data\.blocks\.\*\.media \.+ 2\s/', $output);
+        $this->assertMatchesRegularExpression('/  pages\.data\.embed\.media \.+ 1\s/', $output);
 
         $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--check' => true, '--references' => ['pages.data'], '--reference-path' => ['pages.data.blocks.*.media']]));
         $output = Artisan::output();
         $this->assertMatchesRegularExpression('/pages\.data \.+ 2 references in 1 rows/', $output);
-        $this->assertStringContainsString('pages.data has references outside --reference-path, left as they are: data.embed.media (1)', $output);
+        $this->assertStringContainsString('pages.data has references outside --reference-path, left as they are: pages.data.embed.media (1)', $output);
         $this->assertDoesNotMatchRegularExpression('/data\.embed\.media \.+/', $output);
 
         $this->migrate();
