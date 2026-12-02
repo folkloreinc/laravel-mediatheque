@@ -5,6 +5,7 @@ namespace Folklore\Mediatheque\Console;
 use Folklore\Mediatheque\Compat\ConfigConversion;
 use Folklore\Mediatheque\Compat\LegacyConfig;
 use Folklore\Mediatheque\Support\MediathequeConfig;
+use Folklore\Mediatheque\Support\OwnerlessUsages;
 use Folklore\Mediatheque\Upgrade\Converter;
 use Folklore\Mediatheque\Upgrade\Inspector;
 use Folklore\Mediatheque\Upgrade\JsonDataColumns;
@@ -23,7 +24,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * - `--check` lists what the upgrade would remove, can't convert, or leaves
  *   to the application, and changes nothing;
  * - without an option, it converts the data, in resumable batches, then
- *   removes orphan rows and adds the foreign keys;
+ *   removes orphan rows and the usages of models that no longer exist, and
+ *   adds the foreign keys;
  * - `--config` rewrites a 1.x `config/mediatheque.php` in the 2.0 shape,
  *   with only the application's overrides;
  * - `--cleanup` drops the 1.x `metadatas` table once the data is converted;
@@ -84,7 +86,7 @@ class UpgradeCommand extends Command
         }
 
         if ($this->option('check')) {
-            return $this->check($tables, $config, $files, $references);
+            return $this->check($tables, $config, $files, $references, new OwnerlessUsages($tables->db, $tables->table('medias_pivot'), $batch));
         }
 
         $converter = new Converter($tables, $config, $batch);
@@ -111,7 +113,7 @@ class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
-        return $this->convert($converter, $tables, $references);
+        return $this->convert($converter, $tables, $references, new OwnerlessUsages($tables->db, $tables->table('medias_pivot'), $batch));
     }
 
     /**
@@ -204,7 +206,7 @@ class UpgradeCommand extends Command
     /**
      * @param  array{0: ReferenceRewriter, 1: list<array{0: string, 1: string}>}  $references
      */
-    private function check(LegacyTables $tables, MediathequeConfig $config, Filesystem $files, array $references): int
+    private function check(LegacyTables $tables, MediathequeConfig $config, Filesystem $files, array $references, OwnerlessUsages $usages): int
     {
         $this->rewriteReferences($references, true);
 
@@ -218,13 +220,16 @@ class UpgradeCommand extends Command
             $this->components->warn($conflict);
         }
 
-        if ($report->isClean()) {
+        $ownerless = $usages->inspect();
+
+        if ($report->isClean() && $ownerless === ['missing' => [], 'unresolved' => []]) {
             $this->components->info($conflicts === [] ? 'Nothing to remove, and nothing the upgrade can\'t convert.' : 'Nothing to remove in the database, and nothing the upgrade can\'t convert.');
 
             return self::SUCCESS;
         }
 
         $this->section('Orphan rows, removed by the upgrade (they block the foreign keys)', array_filter($report->orphans));
+        $this->ownerlessUsages($ownerless, true);
 
         foreach ($report->unknownMorphTypes as $table => $types) {
             $this->section(sprintf('Rows of %s on models that are neither media nor files, not converted: pass their type with --media-morph or --file-morph if they are', $tables->table($table)), $types);
@@ -262,7 +267,7 @@ class UpgradeCommand extends Command
     /**
      * @param  array{0: ReferenceRewriter, 1: list<array{0: string, 1: string}>}  $references
      */
-    private function convert(Converter $converter, LegacyTables $tables, array $references): int
+    private function convert(Converter $converter, LegacyTables $tables, array $references, OwnerlessUsages $usages): int
     {
         $this->components->twoColumnDetail('Files without a source: the default source', $converter->fillSources().' given "'.$tables->defaultSource().'"');
         $this->components->twoColumnDetail('Files: media, handles and metadata', $converter->convertFiles().' converted');
@@ -272,6 +277,7 @@ class UpgradeCommand extends Command
         foreach ($converter->removeOrphans() as $table => $count) {
             $this->components->twoColumnDetail('Orphan rows of '.$table, $count.' removed');
         }
+        $this->ownerlessUsages($usages->remove(), false);
 
         $keys = $converter->addForeignKeys();
         $this->components->twoColumnDetail('Foreign keys', $keys !== [] ? implode(', ', $keys) : 'added already');
@@ -437,6 +443,23 @@ class UpgradeCommand extends Command
         $config = $files->exists($path) ? require $path : null;
 
         return is_array($config) && LegacyConfig::isLegacy($config) ? $config : null;
+    }
+
+    /**
+     * The usages of models that no longer exist, which 1.x `HasMedias` kept
+     * (#149): they would keep their media in use for ever.
+     *
+     * @param  array{missing: array<string, int>, unresolved: array<string, int>}  $usages
+     */
+    private function ownerlessUsages(array $usages, bool $check): void
+    {
+        if ($check) {
+            $this->section('Usages of models that no longer exist, removed by the upgrade (they keep their media in use)', $usages['missing'], 'rows');
+        } else {
+            $this->components->twoColumnDetail('Usages of models that no longer exist', array_sum($usages['missing']).' removed');
+        }
+
+        $this->section('Usages of morph types that are no model, left as they are: delete their rows of medias_pivot yourself if their models are gone', $usages['unresolved'], 'rows');
     }
 
     /**
