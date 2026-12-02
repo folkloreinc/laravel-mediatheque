@@ -10,11 +10,14 @@ use Folklore\Mediatheque\Enums\PipelineStatus;
 use Folklore\Mediatheque\Enums\Visibility;
 use Folklore\Mediatheque\Models\Media;
 use Folklore\Mediatheque\Models\PipelineRun;
+use Folklore\Mediatheque\Support\MediathequeConfig;
 use Folklore\Mediatheque\Support\Uid;
 use Folklore\Mediatheque\Tests\Support\Page;
 use Folklore\Mediatheque\Tests\Support\V1Database;
 use Folklore\Mediatheque\Tests\TestCase;
+use Folklore\Mediatheque\Upgrade\Inspector;
 use Folklore\Mediatheque\Upgrade\LegacyJobs;
+use Folklore\Mediatheque\Upgrade\LegacyTables;
 use Folklore\Mediatheque\Upgrade\ReferenceRewriter;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -148,6 +151,21 @@ class UpgradeFromV1Test extends TestCase
 
         // Read-only
         $this->assertSame(1, DB::table($this->table('medias_pivot'))->where('media_id', 99)->count());
+    }
+
+    #[Test]
+    public function the_check_reports_an_orphan_file_as_an_orphan_only(): void
+    {
+        $this->create1xDatabase();
+        // Files attached to a deleted media only: the upgrade removes them too
+        DB::table($this->table('files'))->insert(['id' => 100, 'handle' => 'thumbnails.0.small', 'source' => 'public', 'name' => 'gone.jpg', 'path' => 'media/gone.jpg', 'mime' => 'image/jpeg', 'size' => 1]);
+        DB::table($this->table('files_pivot'))->insert(['file_id' => 100, 'morphable_type' => V1Database::MEDIA, 'morphable_id' => 99, 'handle' => 'thumbnails.0.small', 'order' => 0]);
+
+        $report = (new Inspector(LegacyTables::make(), app(MediathequeConfig::class)))->inspect();
+
+        $this->assertSame(2, $report->orphans['files']);
+        // The file a page attaches has no handle, and stays
+        $this->assertSame(['' => 1, '1080p' => 1], $report->invalidHandles);
     }
 
     #[Test]
