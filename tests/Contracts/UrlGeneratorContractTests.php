@@ -46,6 +46,28 @@ trait UrlGeneratorContractTests
      */
     abstract protected function temporaryTtl(): int;
 
+    /**
+     * Runs a callback that signs several URLs until it runs within one second
+     * of the real clock. An S3 signature embeds the second it was made in
+     * (X-Amz-Date, and X-Amz-Expires counted from it), read from time(), which
+     * Date::setTestNow() doesn't freeze: two URLs signed across a second
+     * differ even when everything else is the same.
+     *
+     * @template TResult
+     *
+     * @param  callable(): TResult  $sign
+     * @return TResult
+     */
+    private function signWithinOneSecond(callable $sign): mixed
+    {
+        do {
+            $second = time();
+            $result = $sign();
+        } while (time() !== $second);
+
+        return $result;
+    }
+
     #[Test]
     public function a_public_file_gets_a_permanent_url(): void
     {
@@ -67,10 +89,12 @@ trait UrlGeneratorContractTests
         Date::setTestNow('2026-10-16 12:00:00');
         $file = $this->storedFile(Visibility::Private);
 
-        $this->assertSame(
+        [$temporaryUrl, $url] = $this->signWithinOneSecond(fn (): array => [
             $this->urlGenerator()->temporaryUrl($file, Date::now()->addSeconds($this->temporaryTtl())),
             $this->urlGenerator()->url($file),
-        );
+        ]);
+
+        $this->assertSame($temporaryUrl, $url);
     }
 
     #[Test]
@@ -90,10 +114,13 @@ trait UrlGeneratorContractTests
         $file = $this->storedFile(Visibility::Private);
         $expiration = Date::now()->addMinutes(5);
 
-        $url = (string) $this->urlGenerator()->temporaryUrl($file, $expiration);
+        [$url, $shownUrl] = $this->signWithinOneSecond(fn (): array => [
+            (string) $this->urlGenerator()->temporaryUrl($file, $expiration),
+            $this->urlGenerator()->temporaryUrl($file, $expiration, download: false),
+        ]);
 
         $this->assertNull($this->downloadedAs($url));
-        $this->assertSame($url, $this->urlGenerator()->temporaryUrl($file, $expiration, download: false));
+        $this->assertSame($url, $shownUrl);
     }
 
     #[Test]
@@ -103,13 +130,16 @@ trait UrlGeneratorContractTests
         $expiration = Date::now()->addMinutes(5);
         $this->assertNotNull($file->name());
 
-        $url = $this->urlGenerator()->temporaryUrl($file, $expiration, download: true);
+        [$url, $shownUrl] = $this->signWithinOneSecond(fn (): array => [
+            $this->urlGenerator()->temporaryUrl($file, $expiration, download: true),
+            $this->urlGenerator()->temporaryUrl($file, $expiration),
+        ]);
 
         $this->assertNotNull($url);
         if ($this->downloadsFiles()) {
             $this->assertSame($file->name(), $this->downloadedAs($url));
         } else {
-            $this->assertSame($this->urlGenerator()->temporaryUrl($file, $expiration), $url, 'An implementation that ignores downloads gives the same URL.');
+            $this->assertSame($shownUrl, $url, 'An implementation that ignores downloads gives the same URL.');
         }
     }
 
@@ -148,14 +178,17 @@ trait UrlGeneratorContractTests
         $extension = pathinfo((string) $original->path(), PATHINFO_EXTENSION);
         $this->assertNotSame('', $extension);
 
-        $url = $media->temporaryUrl(File::ORIGINAL, $expiration, download: true);
+        [$url, $shownUrl] = $this->signWithinOneSecond(fn (): array => [
+            $media->temporaryUrl(File::ORIGINAL, $expiration, download: true),
+            $media->temporaryUrl(File::ORIGINAL, $expiration),
+        ]);
 
         $this->assertNotNull($url);
         if ($this->downloadsFiles()) {
             $this->assertSame('Episode 1.'.$extension, $this->downloadedAs($url));
             $this->assertSame($original->name(), $this->downloadedAs((string) $original->temporaryUrl($expiration, download: true)), 'A file keeps its own name.');
         } else {
-            $this->assertSame($media->temporaryUrl(File::ORIGINAL, $expiration), $url, 'An implementation that ignores downloads gives the same URL.');
+            $this->assertSame($shownUrl, $url, 'An implementation that ignores downloads gives the same URL.');
         }
     }
 
