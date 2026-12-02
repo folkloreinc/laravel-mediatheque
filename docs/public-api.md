@@ -1,6 +1,6 @@
 # Public API of 2.0
 
-- Status: **proposal**, for review in [#181](https://github.com/folkloreinc/laravel-mediatheque/issues/181). Nothing in `src/` changes until it is accepted.
+- Status: **decided** on 2026-12-02 ([#181](https://github.com/folkloreinc/laravel-mediatheque/issues/181)): the statuses below, as amended by the [decisions](#decided). The marking in code (`@internal`, boot checks, contract changes) comes in later pull requests; until then, the code is as described.
 - References: `v2.x` at `104a8d4` (after #192, #193, #196, #197, #198). Line numbers are those of that commit.
 
 Once 2.0 is tagged, semver covers the public API: a break of it waits for 3.0. Today nothing says what that API is. 9 classes of the 210 files of `src/` are marked `@internal` (and 2 methods), so every other class, including the Eloquent recorder, the pipeline runner and the config reader, would be frozen by the tag.
@@ -16,7 +16,7 @@ A class is **public** when it is one of:
 - an extension point documented in [architecture.md](architecture.md#extension): `TranscoderManager::extend()`, the `ffmpeg` driver's `Operation` and what it receives, `HasMedias`, the JSON resources;
 - a class a known consumer uses outside its tests (`laravel-folklore`, Panneau 5, `laravel-eclair`, `laravel-image`; see [Consumers](#consumers)).
 
-Everything else is `@internal`: it may change in any release. A public class can have `@internal` methods, listed below; a method stays public only if one of the criteria above needs it.
+Everything else is `@internal`: it may change in any release. The guiding rule is to keep the public API as small as possible: public only when the docs tell an application to use it or a known consumer needs it outside its tests. Promoting a class or a method later is additive. A public class can have `@internal` methods, listed below; a method stays public only if one of the criteria above needs it.
 
 Three kinds of names are public without their class being so: artisan commands and their options, config keys, and the names of operations (`video.transcode`), pipelines and resolvers (`media`). Queued jobs are a special case: their class name and serialized properties must survive a deploy while jobs are in the queue, and tests fake them by name (`Bus::fake([ProbeMedia::class])`), so the class name is public and the rest is internal.
 
@@ -59,7 +59,7 @@ Statuses below: **Public**, **Extension** (public for extension: subclassing is 
 |---|---|---|
 | `Media` | Extension | `models.media`; `laravel-folklore` extends it. Relations `mediaFiles()`, `pipelineRuns()`, `derivedFrom()` and `replaceOriginal()`, `setVisibility()`, `delete()` are public |
 | `File` | Extension | `models.file`; `laravel-folklore` extends it. Relations `media()`, `pipelineJob()` |
-| `PipelineRun` | Extension | `models.pipeline_run`. Relations `pipelinable()`, `pipelineJobs()`. **Internal:** `snapshot()`, `UID_PREFIX`, `hasJobWithStatus()`; `runOptions()`, `isRefresh()`, `embedImport()`, `mainRendition()`, `nextPipeline()`, `allJobsEnded()` depending on Q1 |
+| `PipelineRun` | Extension | `models.pipeline_run`. Relations `pipelinable()`, `pipelineJobs()`. **Internal:** `snapshot()`, `UID_PREFIX`, `hasJobWithStatus()`; `runOptions()`, `isRefresh()`, `embedImport()`, `mainRendition()`, `nextPipeline()`, `allJobsEnded()` (D1) |
 | `PipelineJob` | Extension | `models.pipeline_job`. Relation `pipelineRun()` |
 
 ### `Enums/` (9)
@@ -104,11 +104,11 @@ All **Public**: `MediathequeException`, `FileRejected`, `InvalidConfig`, `Invali
 |---|---|---|
 | `Rendition` | Public | `PipelineJob::rendition()`, `OperationContext::$rendition`; drivers read `name`, `operation`, `options` (`laravel-eclair`). **Internal:** `fromArray()`, `withOptions()`, `definitionHash()` |
 | `RenditionCondition` | Public | Type of `Rendition::$when`. **Internal:** `matches()`, `isEmpty()` |
-| `PipelineDefinition` | Public | Returned by the public part of `MediathequeConfig` (Q3); `laravel-eclair` reads `PROBE`. Public: `PROBE`, `$name`, `$transcoder`, `$source`, `$renditions`, `rendition()`, `mainRendition()`, `toArray()`. **Internal:** `fromArray()`, `withOptions()`, `closeUnderFrom()`, `dependentsOf()`, `appliesTo()` |
+| `PipelineDefinition` | Public, `PROBE` only (D3) | `laravel-eclair` reads the constant `PROBE`, the name of the probe run. No public method returns a definition once `pipelines()` and `pipeline()` are internal. **Internal:** every other member |
 | `Outputs`, `OutputFile` | Public | Arguments of `Recorder::completed()`; `laravel-eclair` builds them |
 | `Processing` | Public | Returned by `Media::processing()` |
-| `PipelineRunner` | Internal | Behind `runPipeline()` (Q2) |
-| `EloquentRecorder` | Internal | The bound `Recorder` (Q2) |
+| `PipelineRunner` | Internal | Behind `runPipeline()` (D2) |
+| `EloquentRecorder` | Internal | The bound `Recorder` (D2) |
 | `RunActions` | Internal | Behind `retry()`, `cancel()`, `refresh()`, `probeAgain()` |
 | `Progress`, `Span` | Internal | Computations of the run's progress and of `start`/`duration` |
 | `RunFailure` | Internal (already) | |
@@ -118,7 +118,7 @@ All **Public**: `MediathequeException`, `FileRejected`, `InvalidConfig`, `Invali
 | Class | Status | Reason |
 |---|---|---|
 | `ProbeOutcome` | Public | Returned by `Prober::probe()`; `laravel-eclair` builds it |
-| `LocalProber`, `OEmbedProber` | Internal | The bound `Prober` and its embed half (Q2) |
+| `LocalProber`, `OEmbedProber` | Internal | The bound `Prober` and its embed half (D2) |
 | `ProbeResults`, `ImagePlaceholder`, `ThumbHash` | Internal | |
 | `ProviderError` | Internal (already) | |
 
@@ -131,7 +131,7 @@ All **Public**: `MediathequeException`, `FileRejected`, `InvalidConfig`, `Invali
 | `TranscoderError` | Public | Contract methods, events, `OperationFailed` |
 | `Ffmpeg/Operation`, `Ffmpeg/OperationContext`, `Ffmpeg/LocalOutput`, `Ffmpeg/OperationFailed`, `Ffmpeg/ChecksRequirements`, `Ffmpeg/ReadsNoFile` | Public | What a custom operation implements, receives, returns and throws ([0027](decisions/0027-custom-operations-and-run-options.md)) |
 | `Ffmpeg/Ffmpeg` | Public | [upgrade.md](upgrade.md#custom-pipeline-jobs) tells custom operations to run ffmpeg with it |
-| `Ffmpeg/FfmpegTranscoder` | Internal | Reached as the `ffmpeg` driver. `OPERATIONS` is named in 0027: the list of built-in names is documentation, not a constant to read (Q2) |
+| `Ffmpeg/FfmpegTranscoder` | Internal | Reached as the `ffmpeg` driver. `OPERATIONS` is named in 0027: the list of built-in names is documentation, not a constant to read (D2) |
 | `Ffmpeg/VideoSource` | Internal (already) | |
 | `Ffmpeg/Operations/*` (`AudioTranscode`, `AudioWaveform`, `DocumentThumbnails`, `EmbedThumbnail`, `ImageConvert`, `VideoFrames`, `VideoPoster`, `VideoThumbnails`, `VideoTranscode`) | Internal | Reached by operation name; a built-in name can't be replaced (0027) |
 
@@ -156,7 +156,7 @@ All **Public**: `MediathequeException`, `FileRejected`, `InvalidConfig`, `Invali
 | `Uid` | Public | `laravel-folklore` validates uids with `isValid()` |
 | `MediaUsage` | Public | `Media::usages()` |
 | `TypeDefinition` | Public | Returned by the config's types; Panneau reads it |
-| `MediathequeConfig` | Public, subset (Q3) | Panneau reads `types()`, `type()`, `maxSize()`; 0027 tells custom operations to use `binary()`. Proposed public: those four, `pipelines()`, `pipeline()`. **Internal:** the other ~30 methods |
+| `MediathequeConfig` | Public, subset (D3) | Panneau reads `types()`, `type()`, `maxSize()`; 0027 tells custom operations to use `binary()`. Public: those four only. **Internal:** every other method, `pipelines()` and `pipeline()` included |
 | `Traits/HasMedias` | Public, deprecated | 1.x name, alias until 3.0 |
 | `Binaries`, `ConfigMerger`, `LocalCopy`, `LocalFiles` | Internal | |
 
@@ -205,7 +205,7 @@ All **Public**: `MediathequeException`, `FileRejected`, `InvalidConfig`, `Invali
 
 All **Internal**: the public parts are the command names and options, `Route::mediathequeDashboard()`, the gates `viewMediathequeDashboard` and `operateMediathequeDashboard`, and `rector.php`.
 
-- `Console/`: `InstallCommand`, `PruneCommand`, `RefreshEmbedsCommand`, `StatusCommand`, `UpgradeCommand`. Exception: `InstallCommand::migrations()` is used by `laravel-folklore`'s and `laravel-eclair`'s test cases (Q6).
+- `Console/`: `InstallCommand`, `PruneCommand`, `RefreshEmbedsCommand`, `StatusCommand`, `UpgradeCommand`. `InstallCommand::migrations()`, which `laravel-folklore`'s and `laravel-eclair`'s test cases use, gets a public helper instead (D6).
 - `Dashboard/`: `Authorize`, `Gates`, `Problem`, `Routes`, `Controllers/ApiController`, `Controllers/PageController`.
 - `Upgrade/`: `Converter`, `Inspector`, `JsonDataColumns`, `LegacyConfigFile` (one method already `@internal`, line 82), `LegacyHandle`, `LegacyJobs`, `LegacyMetadata`, `LegacyPipelineDefinition`, `LegacyTables`, `ReferenceCount`, `ReferenceRewriter`, `Report`, `Row`.
 - `Rector/`: `GetFileRector`, `MetadataValueRector`, `RenameV1MethodsRector`, `RunPipelineRector`.
@@ -236,16 +236,16 @@ All **Internal**: the public parts are the command names and options, `Route::me
 | `src/Jobs/ProbeMedia.php:189`, `192-193`, `202` | Creates the probe run: `UID_PREFIX`, `snapshot()` | Throws "must extend" | Move `snapshot()` and the prefix out of the model (an internal `RunSnapshot`, `Uid::RUN`) |
 | `src/Pipelines/PipelineRunner.php:100`, `103-104`, `114` | Creates runs: `UID_PREFIX`, `snapshot()` | Throws "must extend" | Same |
 | `src/Pipelines/EloquentRecorder.php:182` | Loads the job's run under lock | Throws "The run of the pipeline job is gone": every report fails with a misleading message | Contract type |
-| `src/Pipelines/EloquentRecorder.php:122`, `238`, `259` | `isRefresh()` on probe runs | (unreachable after 182) | Contract method, or read from the snapshot (Q1) |
+| `src/Pipelines/EloquentRecorder.php:122`, `238`, `259` | `isRefresh()` on probe runs | (unreachable after 182) | Contract method, or read from the snapshot (D1) |
 | `src/Pipelines/EloquentRecorder.php:125` | `nextPipeline()` after a probe | (idem) | Idem |
 | `src/Pipelines/EloquentRecorder.php:425`, `432-433` | `allJobsEnded()`, `hasJobWithStatus()` | (idem) | Compute from `jobs()`, which the contract has |
-| `src/Pipelines/EloquentRecorder.php:467` | `mainRendition()` decides the media's status | (idem) | Contract method, or snapshot (Q1) |
+| `src/Pipelines/EloquentRecorder.php:467` | `mainRendition()` decides the media's status | (idem) | Stays on the model, `@internal`, on a run typed `Model&Contract` (D1) |
 | `src/Pipelines/RunActions.php:192-196` (`fresh()`) | Reloads the run for `retry()`, `cancel()`, `refresh()` (49, 108, 138) | Returns null: the three actions do nothing and return null/false | Contract type |
-| `src/Pipelines/RunActions.php:74`, `77` | `runOptions()`, `embedImport()` on retry | (unreachable) | Contract method, or snapshot (Q1) |
+| `src/Pipelines/RunActions.php:74`, `77` | `runOptions()`, `embedImport()` on retry | (unreachable) | Stays on the model, `@internal`, on a run typed `Model&Contract` (D1) |
 | `src/Pipelines/RunActions.php:184` | `nextPipeline()` of the last probe, for `probeAgain()` | The media is probed again without the pipeline ingest chose | Idem |
 | `src/Jobs/RunRendition.php:159` | Loads the run of an `ffmpeg` job | Returns early: **the rendition stays `queued` for ever** | Contract type |
 | `src/Ingest/OriginalReplacer.php:281` | Cancels the runs in progress on replacement | Skips them: old runs keep running and record over the new original | Contract type |
-| `src/Ingest/OriginalReplacer.php:367` | `nextPipeline()` of the last probe | The new original loses the chosen pipeline | Contract method, or snapshot (Q1) |
+| `src/Ingest/OriginalReplacer.php:367` | `nextPipeline()` of the last probe | The new original loses the chosen pipeline | Stays on the model, `@internal`, on a run typed `Model&Contract` (D1) |
 | `src/Embeds/ImportedOriginal.php:32` | `embedImport()` on `PipelineCompleted` | The embed's original is never replaced (`ImportMode::ReplaceOriginal`) | Idem |
 | `src/Upgrade/Converter.php:292` | `UID_PREFIX` | — (constant only) | `Uid::RUN` |
 
@@ -276,13 +276,13 @@ Fix: type these as `Model&Contract` where `Models` already guarantees it, and ke
 
 ### `OriginalReplacer` and `MediaIngestor`
 
-`src/Ingest/OriginalReplacer.php:57` takes the concrete `MediaIngestor` and calls `accept()` (78), `write()` (112) and the static `MediaIngestor::metadata()` (249). An application that binds its own `Ingestor` changes `ingest()`, not `replaceOriginal()`. The `Ingestor` contract has only `ingest()`, which creates a media, so the replacer can't use it as it is (Q4).
+`src/Ingest/OriginalReplacer.php:57` takes the concrete `MediaIngestor` and calls `accept()` (78), `write()` (112) and the static `MediaIngestor::metadata()` (249). An application that binds its own `Ingestor` changes `ingest()`, not `replaceOriginal()`. The `Ingestor` contract has only `ingest()`, which creates a media, so the replacer can't use it as it is (D4).
 
 ### `monitoringScope()` off the contract
 
 `MediathequeManager::monitoringScope()` (`src/MediathequeManager.php:74`) is in the facade's docblock (`src/Facades/Mediatheque.php:28`) and in architecture.md, but not in `Contracts\Mediatheque` nor in `MediathequeFake`. After `Mediatheque::fake()`, `Mediatheque::monitoringScope(…)` is a call to an undefined method. Fix: add it to the contract, and to the fake, which may store it and ignore it (the fake has no monitoring).
 
-The scope lives in the `Monitoring` singleton (`src/ServiceProvider.php:58`, `src/Monitoring/Monitoring.php:34,44`). In a long-lived process it outlives the request or job that set it: in a queue worker always; under Octane when `Monitoring`, or the `MediathequeManager` singleton that resolves it from the container it was built with, was resolved before the application was cloned for the request. A scope set in a tenant middleware then narrows the next request to the previous tenant, or not at all if the next request sets none (Q5).
+The scope lives in the `Monitoring` singleton (`src/ServiceProvider.php:58`, `src/Monitoring/Monitoring.php:34,44`). In a long-lived process it outlives the request or job that set it: in a queue worker always; under Octane when `Monitoring`, or the `MediathequeManager` singleton that resolves it from the container it was built with, was resolved before the application was cloned for the request. A scope set in a tenant middleware then narrows the next request to the previous tenant, or not at all if the next request sets none (D5).
 
 ### Intentional, to document
 
@@ -316,7 +316,7 @@ Branches: `laravel-folklore` `v2.x` (`946c19b`), `laravel-panneau` `v5.x` (`a7c3
 | `Concerns\HasMedias` (`medias()`, `syncMedias()`), by name | `Models/Page.php`, `Models/Block.php`, `Eloquent/MediaUsagesSync.php:29,40,78`, `Upgrade/Upgrade.php:282,743,763` | Public |
 | `Support\Traits\HasMedias`, by name | `Upgrade/Upgrade.php:43`, `Upgrade/Checks/MediasCheck.php` | Public, deprecated |
 | `Jobs\ProbeMedia` (`Bus::fake`) | tests | Public (name) |
-| ⚠ `Console\InstallCommand::migrations()` | `tests/TestCase.php:101` | Internal (Q6) |
+| ⚠ `Console\InstallCommand::migrations()` | `tests/TestCase.php:101` | Internal: use the public helper (D6) |
 | `ServiceProvider` | `tests/TestCase.php:156` | Public (name) |
 
 Its configured models extend the package's; it leaves `models.pipeline_run` at the default. Option (a) doesn't affect it.
@@ -330,7 +330,7 @@ Its configured models extend the package's; it leaves `models.pipeline_run` at t
 | `Exceptions\FileRejected`, `MediaInUse`, `InvalidConfig` | `MediathequeRepository.php`, `MediathequeResource.php:251` | Public |
 | `Enums\JobStatus`, `MediaStatus`, `PipelineStatus`; `Transcoders\TranscoderError` | `MediathequeResource.php:160-180` | Public |
 | `Support\Models::media()` | `MediathequeRepository.php:71`, `MediathequeResource.php:79` | Public |
-| `Support\MediathequeConfig`: `type()`, `types()`, `maxSize()`; `Support\TypeDefinition` | `MediathequeResource.php:242-251` | Public subset (Q3) |
+| `Support\MediathequeConfig`: `type()`, `types()`, `maxSize()`; `Support\TypeDefinition` | `MediathequeResource.php:242-251` | Public subset (D3) |
 | `Testing\Models\FakeMedia` (`instanceof`) | `MediathequeRepository.php:221` | Public |
 | `mediaFiles`, `pipelineRuns` relations | `MediathequeRepository.php:112,150,237`, `MediathequeResource.php:162-165` | Public (model) |
 | `Models\PipelineRun`, `Models\PipelineJob` (`forceFill` in fixtures) | `tests/Feature/Mediatheque/MediathequeLibraryTest.php:440,468` | Extension |
@@ -346,8 +346,8 @@ Its configured models extend the package's; it leaves `models.pipeline_run` at t
 | `Transcoders\Capabilities`, `TranscoderError`; `Probe\ProbeOutcome`; `Enums\ProgressReporting`, `TranscoderErrorCode`, `Visibility`; `Metadata\MetadataKey` | `EclairTranscoder.php:70`, `EclairProber.php:64-77`, `ProbeMetadata.php` | Public |
 | `Support\Models::pipelineRun()` with `pipelineJobs`, columns `uid`, `name`, `external_id` | `src/Mediatheque/Runs.php:21-33` | Public (model relation and columns) |
 | ⚠ `Pipelines\PipelineRunner::run()` | `tests/Feature/Mediatheque/TranscoderTest.php:32,216` | Internal: use `Mediatheque::runPipeline()` / `importEmbed()` |
-| `Jobs\ProbeMedia` (`dispatch_sync(new ProbeMedia($id))`) | `tests/Feature/Mediatheque/ProberTest.php:72,93` | ⚠ Public name, internal constructor (Q2) |
-| ⚠ `Console\InstallCommand::migrations()` | `tests/MediathequeTestCase.php:47` | Internal (Q6) |
+| `Jobs\ProbeMedia` (`dispatch_sync(new ProbeMedia($id))`) | `tests/Feature/Mediatheque/ProberTest.php:72,93` | ⚠ Public name, internal constructor (D2) |
+| ⚠ `Console\InstallCommand::migrations()` | `tests/MediathequeTestCase.php:47` | Internal: use the public helper (D6) |
 | `Models\Media`, `Models\File`, `Models\PipelineRun` | tests | Extension |
 
 `src/MediathequeV1/` names 1.x classes (`Support\PipelineJob`, `Metadata\Value`): out of scope for 2.0.
@@ -356,19 +356,29 @@ Its configured models extend the package's; it leaves `models.pipeline_run` at t
 
 `src/Listeners/ClearMediaDerivatives.php:23-25,48-52` listens to `Events\MediaVisibilityChanged` and `Events\OriginalReplaced` by name and reads `$event->media->uid()`: Public. It receives this package's `media` resolver through its own `SourceResolver` contract (registered at `src/ServiceProvider.php:155` of this package); the resolver's name and the keys it accepts (`med_…`) are the API, `Images\MediaResolver` stays internal.
 
-## Questions for the maintainer
+## Decided
 
-1. **Models: (a) or (b)?**
-   - (a) A configured model must extend the package's model. Check it at boot for the four `models.*` keys (tighten `MediathequeConfig::model()`, `src/Support/MediathequeConfig.php:53`, and call it when the provider boots, not only from `mediatheque:install`). The off-contract methods of `Models\PipelineRun` stay there, `@internal`. The package's own relations and columns are covered by the same rule, which is how the code already works. The model contracts stay for the fake and for reading.
-   - (b) Add `runOptions()`, `isRefresh()`, `embedImport()`, `mainRendition()`, `nextPipeline()` to `Contracts\Models\PipelineRun` (compute `allJobsEnded()` and `hasJobWithStatus()` from `jobs()`), with contract tests, and implement them on `FakePipelineRun`. Variant: one method returning the run's snapshot as a readonly value object, so the contract doesn't grow with each snapshot key. Either way the relations and columns above still require the package's schema, so (b) doesn't free applications from extending the models.
-   - This proposal leans to (a). Should the check apply to `models.media` and `models.file` too, given `LegacyBindings` and `laravel-folklore` already extend them?
-2. **Implementations public or internal?** Proposed internal: `PipelineRunner`, `EloquentRecorder`, `RunActions`, `MediathequeManager`, `MediaIngestor`, `LocalProber`, `OEmbedProber`, `DiskUrlGenerator`, `FfmpegTranscoder` and its operations. An application that wants to decorate one (as `laravel-eclair` decorates the `Prober`) does it through the container and the contract. Is a public `FfmpegTranscoder::OPERATIONS` needed (0027 names it)? Are job constructors public, for tests that dispatch `ProbeMedia` themselves?
-3. **`MediathequeConfig`.** Public subset (`types()`, `type()`, `maxSize()`, `binary()`, `pipelines()`, `pipeline()`) with the rest `@internal`, or a small read-only contract (`Contracts\Config`?) so the 659-line class stays internal? Panneau depends on it today.
-4. **`OriginalReplacer` and the `Ingestor` contract.** The replacer needs ingest's validation and storage without creating a media. Options: add a method to `Ingestor` (`accept()`/`store()`, a contract break for implementers); route `replaceOriginal()` through the `Ingestor` with an option targeting an existing media; or extract an internal `IncomingFiles` used by both and document that `replaceOriginal()` follows `Mediatheque::replaceOriginal()`, not the `Ingestor`. The issue's "done when" assumes the first two.
-5. **`monitoringScope()` in long-lived processes.** Keep the setter and document "call it once, from a service provider's `boot()`, with a closure that reads the current tenant when the query runs"? Or reset it per request (Octane's `RequestReceived`, a terminating callback)? Or make `Monitoring` scoped (`$app->scoped()`)? The first keeps the API; the last two need the manager to stop holding the container's `Monitoring`.
-6. **`InstallCommand::migrations()`.** Two consumers load the migrations from it in their test cases. Make it public, or move it to a public helper (`Support\Migrations::paths()`)?
-7. **HTTP and console classes.** Internal as proposed (the routes macro, gates, command names and options are the API)? `MediaResource` and `FileResource` public for extension, `PipelineRunResource` and `PipelineJobResource` internal with the dashboard?
-8. **`HasMedias`.** Public with `medias()`, `media()`, `attachMedia()`, `syncMedias()`, `detachMedia()`; is the pivot table's shape (`medias_pivot`, `handle`, `order`) public too, since `laravel-folklore` reads its rows?
-9. **Upgrade and compatibility layer.** Internal, with the public part being the commands, `rector.php` and the 1.x methods on the models until 3.0? `MetadataValue` and `MediaBuilder` are the only compat classes an application touches.
-10. **Fakes.** Public: `MediathequeFake`, its models and `FakeTranscoder`; internal: the other fakes. Should Panneau's `instanceof FakeMedia` become a method (`Mediatheque::isFake()`), so the fake's models can stay internal?
-11. **How to mark.** `@internal` on each class (PHPStan and IDEs warn consumers), plus a list of the public API in `architecture.md`? Or namespaces: move internals under `Folklore\Mediatheque\Internal\`? The first is cheaper and what the issue asks.
+Decided on 2026-12-02. Each item names the pull requests to come; none is implemented yet.
+
+1. **Models: option (a), for the four `models.*` keys.** A configured model (`media`, `file`, `pipeline_run`, `pipeline_job`) must extend the package's model. The provider checks it when it boots and throws an `InvalidConfig` that names the key and the class to extend (`MediathequeConfig::model()`, which today accepts any Eloquent model that implements the contract). The check runs after `LegacyBindings` has applied the 1.x bindings, which also happens when the application has booted. The off-contract methods of `Models\PipelineRun` (`runOptions()`, `isRefresh()`, `embedImport()`, `mainRendition()`, `nextPipeline()`, `allJobsEnded()`, `hasJobWithStatus()`, `snapshot()`, `UID_PREFIX`) stay on the model, `@internal`. The model contracts stay, for the fake and for reading. Every `instanceof Models\PipelineRun` that skips silently ([above](#pipelinerun-methods-off-the-contract)) and the two that throw "must extend" become the type `Model&Contract` that `Models` guarantees once the boot check exists.
+2. **Implementations are `@internal`**, as listed: `PipelineRunner`, `EloquentRecorder`, `RunActions`, `MediathequeManager`, `MediaIngestor`, `LocalProber`, `OEmbedProber`, `DiskUrlGenerator`, `FfmpegTranscoder` and its operations. `FfmpegTranscoder::OPERATIONS` is not public: the list of built-in names is documentation ([0027](decisions/0027-custom-operations-and-run-options.md)). The jobs' class names are public, and their constructors `@internal`: consumers' tests go through the public entry points (`Mediatheque::runPipeline()`, `ingest()`, `probeAgain()`), not `new ProbeMedia($id)` or `PipelineRunner::run()`.
+3. **`MediathequeConfig`: public `types()`, `type()`, `maxSize()` and `binary()` only.** Every other method is `@internal`, `pipelines()` and `pipeline()` included, since no consumer reads them. No config contract. `TypeDefinition`, which `type()` and `types()` return, stays public. `PipelineDefinition` stays public for the constant `PROBE` only, which `laravel-eclair` reads (`src/Mediatheque/Reconciler.php:71`, `src/Mediatheque/Runs.php:31`); its other members are `@internal`. `Rendition` stays public: `PipelineRun::renditions()` returns it, and `laravel-eclair` reads its `name`, `operation` and `options`.
+4. **`OriginalReplacer`: an internal service, shared with the ingestor.** The validation and storage that `MediaIngestor` and `OriginalReplacer` share move to an internal class that both use, so the replacer no longer depends on the concrete `MediaIngestor`. The `Ingestor` contract keeps `ingest()` only. The docs say that `replaceOriginal()` doesn't go through a custom `Ingestor`: an application that binds its own changes `ingest()`, not `replaceOriginal()`.
+5. **`monitoringScope()` on the contract, and a scope per request.** `monitoringScope()` is added to `Contracts\Mediatheque` and to `MediathequeFake`, which keeps it and ignores it. The scope becomes request-scoped state: `Monitoring` is bound with `scoped()`, and the manager resolves it on each call instead of holding the instance. A test checks that a scope set in one request, or in one job, doesn't reach the next one in a reused worker.
+6. **Migrations for tests: a public helper.** A small public class gives the paths of the package's migrations, for the test cases of the packages built on it (`Support\Migrations::paths()`, or the name that fits when it is written). `InstallCommand` stays `@internal`, `migrations()` included. `laravel-folklore` (`tests/TestCase.php:101`) and `laravel-eclair` (`tests/MediathequeTestCase.php:47`) move to it.
+7. **HTTP and console classes are `@internal`**, as listed. Their public parts are the command names and options, `Route::mediathequeDashboard()` and the dashboard's gates. `MediaResource` and `FileResource` are public for extension. `PipelineRunResource` and `PipelineJobResource` are `@internal`, with the dashboard.
+8. **`HasMedias`: its five methods are public** (`medias()`, `media()`, `attachMedia()`, `syncMedias()`, `detachMedia()`), and the shape of the pivot table is not. `laravel-folklore` (`v2.x`) reads the pivot's columns in two places:
+   - `src/Folklore/Eloquent/MediaUsagesSync.php:62`, at run time: `wherePivot('handle', 'json')` on the `medias` relation, for the keys of the media under its handle. `medias('json')->modelKeys()` already gives them through the public API, so this needs no new method.
+   - `src/Folklore/Upgrade/Upgrade.php:748-765` (`walkMediaPivotRows()`), for the upgrade from 1.x: it counts, then deletes, a model's rows **without a handle** for some media (`newPivotStatement()`, `whereNull('handle')`), after syncing those media under the `json` handle. No public method covers rows without a handle: `detachMedia($media)` removes the media from every handle. The smallest method that covers it is `HasMedias::detachMediaWithoutHandle(array $media, bool $pretend = false): int`. It removes the rows that 1.x wrote without a handle for these media, or only counts them with `$pretend`, and returns their number. It belongs with the 1.x compatibility layer and is deprecated until 3.0, since 2.0 writes no such rows. To be designed with `laravel-folklore`, in linked issues.
+9. **The upgrade and compatibility layer is `@internal`**, as listed. Its public parts are the commands, `rector.php` and the 1.x methods on the models until 3.0. `MetadataValue` is public and deprecated; `MediaBuilder` is public for extension and deprecated.
+10. **Fakes, as listed.** `MediathequeFake`, its models (`FakeMedia`, `FakeFile`, `FakePipelineRun`, `FakePipelineJob`) and `FakeTranscoder` are public, with `@internal` constructors. `FakeIngestor`, `FakeProber`, `FakeUrlGenerator` and `InMemoryRecorder` are `@internal`. No `isFake()`. Panneau checks `instanceof FakeMedia` outside its tests (`src/Panneau/Mediatheque/MediathequeRepository.php:221`), which is to be removed on Panneau's side.
+11. **Marking: `@internal` on each class** (and on the internal methods of public classes), plus the list of the public API in [architecture.md](architecture.md). No move to an `Internal\` namespace.
+
+### Done when (replaces the list in #181)
+
+- [ ] `@internal` is on every class and method this document lists as internal, and `architecture.md` lists the public API.
+- [ ] The four `models.*` keys are checked when the provider boots, with an `InvalidConfig` that names the class to extend. No package class checks `instanceof` against a concrete model or skips a model that isn't one.
+- [ ] `OriginalReplacer` and `MediaIngestor` share an internal service. The docs say that `replaceOriginal()` doesn't go through a custom `Ingestor`.
+- [ ] `monitoringScope()` is on `Contracts\Mediatheque` and on `MediathequeFake`, with a test that calls it after `Mediatheque::fake()`. A test shows that a scope doesn't outlive its request or job in a reused worker.
+- [ ] A public helper gives the paths of the migrations, and `laravel-folklore` and `laravel-eclair` use it.
+- [ ] `HasMedias::detachMediaWithoutHandle()`, or what is agreed with `laravel-folklore`, replaces its direct reads of the pivot.
