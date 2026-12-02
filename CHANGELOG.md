@@ -23,6 +23,8 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 - The settings of URL imports are `ingest.downloads`, not `ingest.urls`, so that they can't be confused with `urls`, the settings of the URLs the package generates. `ingest.urls` was added after 2.0.0-alpha.19 and was in no release: a project that set it on `v2.x-dev` renames it (#186).
 
+- The Composer archive leaves out `tests/` (7.7 MB of fixtures), `docs/`, `.github/` and the repository's tool configs: an installation gets `src/`, `config/`, `database/`, `dist/`, `stubs/`, `rector.php`, the README and the CHANGELOG. CI checks the archive's top-level entries (#188).
+
 ### Fixed
 
 - `mediatheque:upgrade --references` refuses a column that a model of `app/Models` casts with `laravel-json-data`'s `JsonDataCast`, unless `--accept-json-data-columns` is passed, and, when `laravel-json-data` is installed, points to `json-data:rewrite-references` for the others. The upgrade guide sends projects on `laravel-folklore` and `laravel-json-data` to their own tools, which keep the `medias://` references their front ends read, instead of rewriting them with `--references` (#189).
