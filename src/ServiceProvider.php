@@ -55,7 +55,9 @@ class ServiceProvider extends BaseServiceProvider
         $this->app->singleton(Ingestor::class, MediaIngestor::class);
         $this->app->singleton(Recorder::class, EloquentRecorder::class);
         $this->app->singleton(TranscoderManager::class);
-        $this->app->singleton(Monitoring::class);
+        // Its scope is the request's or the job's: Octane and the queue
+        // worker forget scoped instances between two of them
+        $this->app->scoped(Monitoring::class);
         $this->app->singleton(TransactionFiles::class);
 
         // The 1.x API, deprecated until 3.0
