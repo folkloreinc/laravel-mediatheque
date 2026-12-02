@@ -601,6 +601,7 @@ The fake stores files on fake disks, returns probe fixtures, and completes rendi
 - **Types and pipelines.** An application adds its own in the config, under `types` and `pipelines`, and removes a default one with `false`: `'paper' => ['mimes' => ['application/pdf'], 'pipeline' => 'document']`. A pipeline's renditions run the operations of its transcoder.
 - **Transcoders.** A driver implements `Contracts\Transcoder` and registers under a name with `TranscoderManager::extend()`, from a service provider: `app(TranscoderManager::class)->extend('cloud', fn (Container $app) => $app->make(CloudTranscoder::class))`. A pipeline names it in its `transcoder` key. `laravel-eclair` registers `eclair` this way.
 - **Probers and URLs.** The `Prober` and `UrlGenerator` contracts are bound in the container: an application binds its own implementation in a service provider, and the package resolves it everywhere.
+- **Ingest.** The `Ingestor` contract is bound in the container too, and has only `ingest()`. An application that binds its own replaces `Mediatheque::ingest()`; `replaceOriginal()` doesn't go through it, and keeps validating and storing files as the package does.
 - **URL signers** for CDNs that sign their own URLs, by disk in `urls.signers` ([#129](https://github.com/folkloreinc/laravel-mediatheque/issues/129)).
 - **Planned.** `Mediatheque::extend*()` methods: which ones 2.0 has is decided before the release candidate ([roadmap](roadmap.md#parity-with-1x)). Disks are Laravel's: a source is a disk of `config/filesystems.php`.
 
@@ -680,6 +681,7 @@ $media->replaceOriginal($file, allowTypeChange: true);     // an image replaced 
   - The renditions are removed, and their files and the previous original are deleted in a queued job once the new original is stored. The runs that haven't ended are canceled, through their transcoder when it can; their late results are ignored, and the media doesn't fail.
   - The media goes back to `pending`: it is probed, then its pipeline runs again. `OriginalReplaced` carries the previous and the new checksum, so `laravel-image` URLs change.
   - Replacing an original with the same file again changes nothing.
+  - It does not go through the `Ingestor` bound in the container: the replacer and the package's ingestor share their validation and storage in an internal class (`Ingest\IncomingFiles`). An application that binds its own `Ingestor` changes `ingest()`, not `replaceOriginal()`.
 
 ## Configuration
 

@@ -9,6 +9,7 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 ### Breaking changes
 
 - `UrlSigner::sign()` takes a third parameter, `?string $contentDisposition = null`: the `Content-Disposition` header of a temporary URL that downloads its file. A signer written for an earlier alpha adds it to its signature; one whose CDN can't set the header ignores it (#129).
+- `MediaIngestor` no longer has the public `accept()`, `write()` and static `metadata()`: the validation and storage that it shares with the original replacer move to an internal class. Code that called them ingests through `Mediatheque::ingest()`, or replaces an original through `Mediatheque::replaceOriginal()`. `replaceOriginal()` doesn't go through a custom `Ingestor` either: an application that binds its own `Ingestor` changes `ingest()`, not `replaceOriginal()`, as the architecture now documents (#181).
 
 ### Added
 
