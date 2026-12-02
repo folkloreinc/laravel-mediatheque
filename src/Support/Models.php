@@ -50,6 +50,8 @@ final class Models
     /**
      * Check the four models, so that a mistake shows when the application
      * boots rather than on the first media it handles.
+     *
+     * @internal Called by the provider
      */
     public static function check(): void
     {
