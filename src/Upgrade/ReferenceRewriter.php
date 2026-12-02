@@ -108,14 +108,22 @@ final class ReferenceRewriter
                     continue;
                 }
 
+                // The id as the driver returns it, never cast: a uuid or a
+                // ulid is not a number, and a string key must not be turned
+                // into an integer one (#194)
+                $id = $row->id ?? null;
+                if (! is_int($id) && ! is_string($id)) {
+                    continue;
+                }
+
                 $rows++;
                 $references += $count;
-                $updates[(int) Row::int($row, 'id')] = json_encode($value);
+                $updates[] = [$id, json_encode($value)];
             }
 
             if ($write && $updates !== []) {
                 $db->transaction(function () use ($db, $table, $column, $updates) {
-                    foreach ($updates as $id => $json) {
+                    foreach ($updates as [$id, $json]) {
                         $db->table($table)->where('id', $id)->update([$column => $json]);
                     }
                 });

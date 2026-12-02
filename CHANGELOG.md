@@ -29,6 +29,8 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 - A probe run is created with its job in one transaction, under a lock on the media's row: a worker that dies in between no longer leaves the media `pending` for good, and two probe jobs for the same media share one run. A probe's outcome and `probeAgain()` move the media's status in one conditional update, so the pipeline starts once and two `probeAgain()` calls queue one probe (#184).
 
+- `mediatheque:upgrade --references` writes each row by its own id when the table is keyed by a uuid, a ulid or any other string. It cast the id to an integer, so the rows of such a table were all written as `id = 0`: on MySQL, every row whose id starts with a letter got another row's JSON (#194).
+
 ## [2.0.0-alpha.19] - 2026-11-26
 
 Rewrite the references to media by id stored in an application's JSON columns with `mediatheque:upgrade --references` (#176).

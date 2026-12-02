@@ -444,6 +444,48 @@ class UpgradeFromV1Test extends TestCase
     }
 
     #[Test]
+    public function the_references_are_written_to_their_own_row_when_the_id_is_a_uuid(): void
+    {
+        $this->create1xDatabase();
+        $this->migrate();
+        // Ids that start with a letter and with a digit, and one row with no reference
+        $documents = [
+            'a1b2c3d4-0000-4000-8000-000000000001' => '{"image":"media://1"}',
+            '1f2e3d4c-0000-4000-8000-000000000002' => '{"image":"media://2"}',
+            'b9c8d7e6-0000-4000-8000-000000000003' => '{"text":"No media"}',
+            '0a0b0c0d-0000-4000-8000-000000000004' => '{"gallery":["media://3","medias://1"]}',
+            'c0ffee00-0000-4000-8000-000000000005' => '{"image":"media://3"}',
+        ];
+        foreach ($documents as $id => $data) {
+            DB::table('documents')->insert(['id' => $id, 'data' => $data]);
+        }
+
+        // Batches of two: rows of a batch and of different batches
+        $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true, '--batch' => 2, '--references' => ['documents.data']]));
+        $this->assertMatchesRegularExpression('/documents\.data \.+ 5 references in 4 rows rewritten/', Artisan::output());
+
+        $expected = [
+            'a1b2c3d4-0000-4000-8000-000000000001' => ['image' => 'media://'.$this->uid(1)],
+            '1f2e3d4c-0000-4000-8000-000000000002' => ['image' => 'media://'.$this->uid(2)],
+            'b9c8d7e6-0000-4000-8000-000000000003' => ['text' => 'No media'],
+            '0a0b0c0d-0000-4000-8000-000000000004' => ['gallery' => ['media://'.$this->uid(3), 'media://'.$this->uid(1)]],
+            'c0ffee00-0000-4000-8000-000000000005' => ['image' => 'media://'.$this->uid(3)],
+        ];
+        $rows = DB::table('documents')->pluck('data', 'id')->all();
+        ksort($rows);
+        ksort($expected);
+        $this->assertSame(array_keys($expected), array_keys($rows));
+        foreach ($expected as $id => $data) {
+            $this->assertIsString($rows[$id]);
+            $this->assertSame($data, json_decode($rows[$id], true), $id);
+        }
+
+        // The rows counted are the rows written: a second run finds nothing
+        $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true, '--references' => ['documents.data']]));
+        $this->assertMatchesRegularExpression('/documents\.data \.+ 0 references in 0 rows rewritten/', Artisan::output());
+    }
+
+    #[Test]
     public function the_references_take_other_schemes(): void
     {
         $this->create1xDatabase();
