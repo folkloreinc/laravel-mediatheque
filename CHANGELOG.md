@@ -35,6 +35,8 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 - The `down()` of `upgrade_mediatheque_tables_from_1x` drops the foreign keys that `mediatheque:upgrade` adds (`files.media_id`, `pipelines_jobs.pipeline_id`, `medias_pivot.media_id`) before the indexes and columns they use, so the published migrations roll back after the conversion instead of failing half-way on MySQL. The `down()` of `create_mediatheque_medias_pivot_table` drops the table only when it created it: on a project upgraded from 1.x, the table is 1.x's, with every attachment, and stays. Before, rolling back the published migrations dropped it. The data the conversion overwrote is not restored: to go back to 1.x, restore your backup (#154).
 
+- `mediatheque:upgrade --check` no longer lists the files that the upgrade removes (those that nothing attaches, or only a deleted media) under "Handles that break the 2.0 rule": they are listed under the orphan rows only (#179).
+
 ## [2.0.0-alpha.19] - 2026-11-26
 
 Rewrite the references to media by id stored in an application's JSON columns with `mediatheque:upgrade --references` (#176).
