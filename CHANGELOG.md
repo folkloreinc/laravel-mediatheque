@@ -31,6 +31,8 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 - The Composer archive leaves out `tests/` (7.7 MB of fixtures), `docs/`, `.github/` and the repository's tool configs: an installation gets `src/`, `config/`, `database/`, `dist/`, `stubs/`, `rector.php`, the README and the CHANGELOG. CI checks the archive's top-level entries (#188).
 
+- `replaceOriginal()` doesn't go through a custom `Ingestor`: an application that binds its own `Ingestor` changes `ingest()`, not `replaceOriginal()`, as the architecture now documents. The validation and storage that `MediaIngestor` and the original replacer share move to an internal class, so the replacer no longer depends on `MediaIngestor`, whose `accept()`, `write()` and `metadata()` go with them (#181).
+
 - `mediatheque:upgrade --check --references` prints the paths of the references as `--reference-path` takes them (`pages.data.gallery.*`), so they can be passed back to it, and the messages of `mediatheque:install` and `mediatheque:upgrade` point to the upgrade guide on GitHub, now that the Composer archive has no `docs/` (#195, #188).
 
 ### Fixed
