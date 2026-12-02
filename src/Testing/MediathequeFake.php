@@ -677,9 +677,6 @@ class MediathequeFake implements Fake, Mediatheque
     }
 
     /**
-     * @param  (Closure(Media): bool)|null  $callback
-     */
-    /**
      * Assert that the application set a monitoring scope, as a tenant
      * middleware does, or set none.
      */
@@ -688,6 +685,9 @@ class MediathequeFake implements Fake, Mediatheque
         PHPUnit::assertSame($scoped, $this->monitoringScope !== null, $scoped ? 'No monitoring scope was set.' : 'A monitoring scope was set.');
     }
 
+    /**
+     * @param  (Closure(Media): bool)|null  $callback
+     */
     public function assertNotIngested(?Closure $callback = null): void
     {
         $count = $this->ingested($callback)->count();
