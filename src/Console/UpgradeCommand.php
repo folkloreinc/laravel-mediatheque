@@ -48,6 +48,7 @@ class UpgradeCommand extends Command
                             {--references=* : A JSON column (table.column) whose references to media by id (media://12) are rewritten to their uid}
                             {--reference-key=* : The schemes of those references (default: media and medias)}
                             {--reference-path=* : Only rewrite the references of a --references column at these paths (table.column.blocks.*.media)}
+                            {--accept-missing-owner-types : Remove the usages of a morph type even when none of its models exists}
                             {--accept-unknown-morphs : Convert although metadata of morph types neither media nor files would not be copied}
                             {--accept-json-data-columns : Rewrite --references in columns that a model casts with laravel-json-data\'s JsonDataCast}
                             {--force : Run without asking for confirmation}';
@@ -274,7 +275,7 @@ class UpgradeCommand extends Command
 
         $ownerless = $usages->inspect();
 
-        if ($report->isClean() && $ownerless === ['missing' => [], 'unresolved' => []]) {
+        if ($report->isClean() && $ownerless['missing'] === [] && $ownerless['unresolved'] === []) {
             $this->components->info($conflicts === [] ? 'Nothing to remove, and nothing the upgrade can\'t convert.' : 'Nothing to remove in the database, and nothing the upgrade can\'t convert.');
 
             return self::SUCCESS;
@@ -329,7 +330,7 @@ class UpgradeCommand extends Command
         foreach ($converter->removeOrphans() as $table => $count) {
             $this->components->twoColumnDetail('Orphan rows of '.$table, $count.' removed');
         }
-        $this->ownerlessUsages($usages->remove(), false);
+        $this->ownerlessUsages($usages->remove((bool) $this->option('accept-missing-owner-types')), false);
 
         $keys = $converter->addForeignKeys();
         $this->components->twoColumnDetail('Foreign keys', $keys !== [] ? implode(', ', $keys) : 'added already');
@@ -499,16 +500,30 @@ class UpgradeCommand extends Command
 
     /**
      * The usages of models that no longer exist, which 1.x `HasMedias` kept
-     * (#149): they would keep their media in use for ever.
+     * (#149): they would keep their media in use for ever. By morph type,
+     * out of the type's rows, so a type whose class no longer holds the
+     * models that wrote them stands out.
      *
-     * @param  array{missing: array<string, int>, unresolved: array<string, int>}  $usages
+     * @param  array{missing: array<string, int>, rows: array<string, int>, unresolved: array<string, int>, refused: list<string>}  $usages
      */
     private function ownerlessUsages(array $usages, bool $check): void
     {
-        if ($check) {
-            $this->section('Usages of models that no longer exist, removed by the upgrade (they keep their media in use)', $usages['missing'], 'rows');
-        } else {
-            $this->components->twoColumnDetail('Usages of models that no longer exist', array_sum($usages['missing']).' removed');
+        if ($check && $usages['missing'] !== []) {
+            $this->newLine();
+            $this->components->warn('Usages of models that no longer exist, removed by the upgrade (they keep their media in use)');
+        }
+
+        foreach ($usages['missing'] as $type => $count) {
+            $of = sprintf('%d of %d rows', $count, $usages['rows'][$type] ?? $count);
+            $this->components->twoColumnDetail($check ? $type : 'Usages of '.$type.' whose model no longer exists', $check ? $of : ($count > 0 ? $of.' removed' : 'left'));
+        }
+
+        if (! $check && $usages['missing'] === []) {
+            $this->components->twoColumnDetail('Usages of models that no longer exist', '0 removed');
+        }
+
+        if ($usages['refused'] !== []) {
+            $this->components->warn(sprintf('No model of %s exists for any of its usages: %s. Check that the type still names the models that wrote them (a morph alias given to another model, a key that changed), then pass --accept-missing-owner-types to remove them.', count($usages['refused']) > 1 ? 'these types' : 'this type', implode(', ', $usages['refused'])).($check ? ' The upgrade leaves them otherwise.' : ''));
         }
 
         $this->section('Usages of morph types that are no model, left as they are: delete their rows of medias_pivot yourself if their models are gone', $usages['unresolved'], 'rows');

@@ -88,8 +88,10 @@ class OwnerlessUsagesTest extends TestCase
         $output = Artisan::output();
 
         $this->assertStringContainsString('Usages of models that no longer exist, removed by the upgrade', $output);
-        $this->assertMatchesRegularExpression('/Folklore\\\\Mediatheque\\\\Tests\\\\Support\\\\Page \.+ 2 rows/', $output);
-        $this->assertMatchesRegularExpression('/page \.+ 1 rows/', $output);
+        // Out of the type's rows: page 1, which exists, has two
+        $this->assertMatchesRegularExpression('/Folklore\\\\Mediatheque\\\\Tests\\\\Support\\\\Page[ .]+2 of 4 rows/', $output);
+        $this->assertMatchesRegularExpression('/page \.+ 1 of 1 rows/', $output);
+        $this->assertMatchesRegularExpression('/No model of this type exists for any of its usages: page\..*--accept-missing-owner-types/s', $output);
         $this->assertDoesNotMatchRegularExpression('/Support\\\\Post \.+/', $output);
         $this->assertStringContainsString('Usages of morph types that are no model, left as they are', $output);
         $this->assertMatchesRegularExpression('/App\\\\Models\\\\Gone \.+ 1 rows/', $output);
@@ -104,17 +106,29 @@ class OwnerlessUsagesTest extends TestCase
         $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true]));
         $output = Artisan::output();
 
-        $this->assertMatchesRegularExpression('/Usages of models that no longer exist \.+ 3 removed/', $output);
+        $this->assertMatchesRegularExpression('/Usages of Folklore\\\\Mediatheque\\\\Tests\\\\Support\\\\Page whose model no longer exists[ .]+2 of 3 rows removed/', $output);
+        // None of the alias's owners exists: left until accepted
+        $this->assertMatchesRegularExpression('/Usages of page whose model no longer exists[ .]+left/', $output);
+        $this->assertStringContainsString('--accept-missing-owner-types', $output);
         $this->assertStringContainsString('App\\Models\\Gone', $output);
+        $this->assertSame([
+            Page::class.'#1#cover',
+            'page#8#cover',
+            Post::class.'#3#cover',
+            'App\\Models\\Gone#4#cover',
+        ], $this->owners());
+
+        // Nothing more the second time, until the whole type is accepted
+        $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true]));
+        $this->assertMatchesRegularExpression('/Usages of page whose model no longer exists[ .]+left/', Artisan::output());
+        $this->assertCount(4, $this->owners());
+
+        $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true, '--accept-missing-owner-types' => true]));
+        $this->assertMatchesRegularExpression('/Usages of page whose model no longer exists[ .]+1 of 1 rows removed/', Artisan::output());
         $this->assertSame([
             Page::class.'#1#cover',
             Post::class.'#3#cover',
             'App\\Models\\Gone#4#cover',
         ], $this->owners());
-
-        // Nothing more the second time
-        $this->assertSame(0, Artisan::call('mediatheque:upgrade', ['--force' => true]));
-        $this->assertMatchesRegularExpression('/Usages of models that no longer exist \.+ 0 removed/', Artisan::output());
-        $this->assertCount(3, $this->owners());
     }
 }
