@@ -9,6 +9,7 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 ### Breaking changes
 
 - `UrlSigner::sign()` takes a third parameter, `?string $contentDisposition = null`: the `Content-Disposition` header of a temporary URL that downloads its file. A signer written for an earlier alpha adds it to its signature; one whose CDN can't set the header ignores it (#129).
+- `MediaIngestor` no longer has the public `accept()`, `write()` and static `metadata()`: the validation and storage that it shares with the original replacer move to an internal class. Code that called them ingests through `Mediatheque::ingest()`, or replaces an original through `Mediatheque::replaceOriginal()`. `replaceOriginal()` doesn't go through a custom `Ingestor` either: an application that binds its own `Ingestor` changes `ingest()`, not `replaceOriginal()`, as the architecture now documents (#181).
 
 ### Added
 
@@ -30,8 +31,6 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 - The settings of URL imports are `ingest.downloads`, not `ingest.urls`, so that they can't be confused with `urls`, the settings of the URLs the package generates. `ingest.urls` was added after 2.0.0-alpha.19 and was in no release: a project that set it on `v2.x-dev` renames it (#186).
 
 - The Composer archive leaves out `tests/` (7.7 MB of fixtures), `docs/`, `.github/` and the repository's tool configs: an installation gets `src/`, `config/`, `database/`, `dist/`, `stubs/`, `rector.php`, the README and the CHANGELOG. CI checks the archive's top-level entries (#188).
-
-- `replaceOriginal()` doesn't go through a custom `Ingestor`: an application that binds its own `Ingestor` changes `ingest()`, not `replaceOriginal()`, as the architecture now documents. The validation and storage that `MediaIngestor` and the original replacer share move to an internal class, so the replacer no longer depends on `MediaIngestor`, whose `accept()`, `write()` and `metadata()` go with them (#181).
 
 - `mediatheque:upgrade --check --references` prints the paths of the references as `--reference-path` takes them (`pages.data.gallery.*`), so they can be passed back to it, and the messages of `mediatheque:install` and `mediatheque:upgrade` point to the upgrade guide on GitHub, now that the Composer archive has no `docs/` (#195, #188).
 
