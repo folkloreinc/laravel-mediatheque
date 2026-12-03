@@ -11,6 +11,8 @@ use Folklore\Mediatheque\Transcoders\Ffmpeg\OperationContext;
 /**
  * `audio.waveform`: a PNG of the waveform, `width` × `height` (1200 × 240
  * by default), in `color` (`#000000`) on a transparent background.
+ *
+ * @internal
  */
 class AudioWaveform implements Operation
 {

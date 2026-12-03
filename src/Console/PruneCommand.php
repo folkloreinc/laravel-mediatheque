@@ -30,6 +30,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
  *   use for ever.
  *
  * The application schedules it. Running it again deletes nothing more.
+ *
+ * @internal
  */
 #[AsCommand(name: 'mediatheque:prune')]
 class PruneCommand extends Command

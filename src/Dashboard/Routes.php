@@ -11,6 +11,8 @@ use Illuminate\Routing\Router;
  * `Route::mediathequeDashboard()` inside its own middleware group
  * (docs/decisions/0008, 0017). Its JSON endpoints are for its page only:
  * they are not a versioned API.
+ *
+ * @internal
  */
 final class Routes
 {

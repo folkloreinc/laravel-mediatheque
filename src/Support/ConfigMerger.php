@@ -11,6 +11,8 @@ namespace Folklore\Mediatheque\Support;
  * - A pipeline's `renditions` replace the default renditions as a whole: a
  *   pipeline's renditions are one definition.
  * - `false` for a type or a pipeline removes it.
+ *
+ * @internal
  */
 final class ConfigMerger
 {

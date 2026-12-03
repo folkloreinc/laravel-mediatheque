@@ -11,6 +11,8 @@ use InvalidArgumentException;
  * What a temporary URL that downloads its file asks for (#102): the name to
  * save the file under, and the `Content-Disposition` header the source
  * sends with it.
+ *
+ * @internal
  */
 final readonly class Download
 {

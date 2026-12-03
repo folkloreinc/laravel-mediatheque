@@ -10,6 +10,8 @@ use Folklore\Mediatheque\Pipelines\Rendition;
  * handle of the rendition and its index, `thumbnails.0` to `thumbnails.4`;
  * 2.0 keeps them apart, the handle `thumbnails` and the index 0
  * (docs/decisions/0004).
+ *
+ * @internal
  */
 final readonly class LegacyHandle
 {

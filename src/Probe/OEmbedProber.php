@@ -23,6 +23,8 @@ use Illuminate\Http\Client\Response;
  * What oEmbed doesn't give stays out: YouTube's duration, the author's id of
  * most providers. Instagram's oEmbed needs a Meta token: its embeds fail
  * here, and Eclair's prober reads them.
+ *
+ * @internal
  */
 class OEmbedProber implements Prober
 {

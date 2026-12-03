@@ -23,6 +23,8 @@ use Illuminate\Database\Eloquent\Model;
  *
  * Every key is optional, and other keys are kept, as Panneau's schema allows
  * them. A value of another shape throws InvalidTransform.
+ *
+ * @internal
  */
 class MediaTransform extends Json
 {

@@ -31,6 +31,9 @@ final class MediathequeConfig
         private readonly Repository $config,
     ) {}
 
+    /**
+     * @internal
+     */
     public function tablePrefix(): string
     {
         $prefix = $this->config->get('mediatheque.table_prefix', '');
@@ -46,6 +49,8 @@ final class MediathequeConfig
      *
      * @param  class-string<T>  $base  The package's model
      * @return class-string<T>
+     *
+     * @internal
      */
     public function model(string $key, string $base): string
     {
@@ -60,6 +65,8 @@ final class MediathequeConfig
 
     /**
      * The prefix of media uids (`med`).
+     *
+     * @internal
      */
     public function mediaPrefix(): string
     {
@@ -72,6 +79,8 @@ final class MediathequeConfig
 
     /**
      * The disk originals are stored on by default.
+     *
+     * @internal
      */
     public function defaultSource(): string
     {
@@ -80,6 +89,8 @@ final class MediathequeConfig
 
     /**
      * Check that a value names a disk of `config('filesystems.disks')`.
+     *
+     * @internal
      */
     public function disk(string $key, mixed $name): string
     {
@@ -94,6 +105,9 @@ final class MediathequeConfig
         return $name;
     }
 
+    /**
+     * @internal
+     */
     public function defaultVisibility(): Visibility
     {
         $visibility = $this->config->get('mediatheque.ingest.visibility', Visibility::Public->value);
@@ -105,6 +119,8 @@ final class MediathequeConfig
 
     /**
      * Whether ingest removes the location from images (`ingest.images.strip_location`).
+     *
+     * @internal
      */
     public function stripsLocation(): bool
     {
@@ -125,6 +141,8 @@ final class MediathequeConfig
     /**
      * The largest file ingest accepts of any type, in bytes: what a URL
      * import may download before its type is known. Null for no limit.
+     *
+     * @internal
      */
     public function largestMaxSize(): ?int
     {
@@ -143,6 +161,8 @@ final class MediathequeConfig
 
     /**
      * What URL imports may download (`ingest.downloads`, docs/decisions/0032).
+     *
+     * @internal
      */
     public function urlPolicy(): UrlPolicy
     {
@@ -176,6 +196,8 @@ final class MediathequeConfig
      * The format of the paths of originals, and of the names of the files
      * the `ffmpeg` driver writes. It must contain `{media.uid}`, so each
      * media gets its own paths.
+     *
+     * @internal
      */
     public function filePathFormat(): string
     {
@@ -191,6 +213,8 @@ final class MediathequeConfig
     /**
      * The format of the prefix of a run's files. It must contain `{run}`, so
      * a run never overwrites the files of another.
+     *
+     * @internal
      */
     public function runPathFormat(): string
     {
@@ -215,6 +239,8 @@ final class MediathequeConfig
 
     /**
      * Seconds the probe of one file can take.
+     *
+     * @internal
      */
     public function probeTimeout(): int
     {
@@ -225,6 +251,8 @@ final class MediathequeConfig
      * The embed providers whose pages can be ingested (docs/decisions/0029).
      *
      * @return list<string>
+     *
+     * @internal
      */
     public function embedProviders(): array
     {
@@ -240,6 +268,8 @@ final class MediathequeConfig
 
     /**
      * The pipeline an embed runs once probed, or null for none.
+     *
+     * @internal
      */
     public function embedPipeline(): ?PipelineDefinition
     {
@@ -250,6 +280,8 @@ final class MediathequeConfig
 
     /**
      * The pipeline that imports an embed's file, or null.
+     *
+     * @internal
      */
     public function embedImportPipeline(): ?PipelineDefinition
     {
@@ -260,6 +292,8 @@ final class MediathequeConfig
 
     /**
      * Seconds the local prober waits for a provider's oEmbed.
+     *
+     * @internal
      */
     public function embedTimeout(): int
     {
@@ -268,6 +302,8 @@ final class MediathequeConfig
 
     /**
      * The queue connection of the package's jobs; null for the default.
+     *
+     * @internal
      */
     public function jobsConnection(): ?string
     {
@@ -276,12 +312,17 @@ final class MediathequeConfig
 
     /**
      * The queue of the package's jobs; null for the connection's default.
+     *
+     * @internal
      */
     public function jobsQueue(): ?string
     {
         return $this->optionalString('jobs.queue');
     }
 
+    /**
+     * @internal
+     */
     public function jobsTries(): int
     {
         return $this->positiveInt('jobs.tries', 3);
@@ -289,6 +330,8 @@ final class MediathequeConfig
 
     /**
      * Seconds a job, and each process it runs, can take.
+     *
+     * @internal
      */
     public function jobsTimeout(): int
     {
@@ -298,6 +341,8 @@ final class MediathequeConfig
     /**
      * The step of a rendition's progress at which RenditionProgressed is
      * dispatched: more than 0, at most 1.
+     *
+     * @internal
      */
     public function progressStep(): float
     {
@@ -310,6 +355,8 @@ final class MediathequeConfig
 
     /**
      * Seconds after which a run that is still running is stuck.
+     *
+     * @internal
      */
     public function monitoringStuckAfter(): int
     {
@@ -319,6 +366,8 @@ final class MediathequeConfig
     /**
      * After how many days `mediatheque:prune` force-deletes a soft-deleted
      * media; null when it doesn't.
+     *
+     * @internal
      */
     public function pruneAfterDays(): ?int
     {
@@ -328,6 +377,8 @@ final class MediathequeConfig
     /**
      * After how many days `mediatheque:prune` deletes an ended run; null
      * when it doesn't.
+     *
+     * @internal
      */
     public function pruneRunsAfterDays(): ?int
     {
@@ -336,6 +387,8 @@ final class MediathequeConfig
 
     /**
      * The most renditions the monitoring durations are computed over.
+     *
+     * @internal
      */
     public function monitoringMaxRows(): int
     {
@@ -357,6 +410,8 @@ final class MediathequeConfig
      * or null when the disk signs its own URLs.
      *
      * @return class-string<UrlSigner>|null
+     *
+     * @internal
      */
     public function urlSigner(string $disk): ?string
     {
@@ -415,6 +470,8 @@ final class MediathequeConfig
     /**
      * The type of a mime sniffed from the content: the first type that
      * accepts it, or null.
+     *
+     * @internal
      */
     public function detectType(string $mime): ?TypeDefinition
     {
@@ -429,6 +486,8 @@ final class MediathequeConfig
 
     /**
      * @return array<string, PipelineDefinition>
+     *
+     * @internal
      */
     public function pipelines(): array
     {
@@ -443,6 +502,9 @@ final class MediathequeConfig
         return $pipelines;
     }
 
+    /**
+     * @internal
+     */
     public function pipeline(string $name): PipelineDefinition
     {
         $definition = $this->section('pipelines')[$name] ?? false;
@@ -461,6 +523,8 @@ final class MediathequeConfig
      * that implement its Operation contract.
      *
      * @return array<string, class-string<Operation>>
+     *
+     * @internal
      */
     public function ffmpegOperations(): array
     {
@@ -497,6 +561,8 @@ final class MediathequeConfig
 
     /**
      * The pipeline a type runs by default, or null when it has none.
+     *
+     * @internal
      */
     public function pipelineOfType(string $type): ?PipelineDefinition
     {
@@ -522,6 +588,8 @@ final class MediathequeConfig
 
     /**
      * Read every type and pipeline, so a mistake throws now.
+     *
+     * @internal
      */
     public function validate(): void
     {

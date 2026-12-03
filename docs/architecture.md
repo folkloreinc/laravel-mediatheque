@@ -602,14 +602,14 @@ protected function defineDatabaseMigrations(): void
 
 ## Extension
 
-- **Models.** `Media`, `File`, `PipelineRun` and `PipelineJob` are set in the config (`models.media`…). Applications extend them to add columns, scopes and relations. A configured model must be the package's or extend it: the provider checks the four once the application has booted, after the 1.x bindings, and throws an `InvalidConfig` that names the key and the class to extend. Package code relies on the package models' relations, columns and internal methods, so a model that only implements the contract is refused ([public API, decision 1](public-api.md#decided)). The contracts are methods; the Eloquent relations have other names (`mediaFiles()`, `pipelineJobs()`…, [decisions/0014](decisions/0014-run-outcomes-and-model-contracts.md)).
+- **Models.** `Media`, `File`, `PipelineRun` and `PipelineJob` are set in the config (`models.media`…). Applications extend them to add columns, scopes and relations. A configured model must be the package's or extend it: the provider checks the four once the application has booted, after the 1.x bindings, and throws an `InvalidConfig` that names the key and the class to extend. Package code relies on the package models' relations, columns and internal methods, so a model that only implements the contract is refused ([public API](public-api.md#limits)). The contracts are methods; the Eloquent relations have other names (`mediaFiles()`, `pipelineJobs()`…, [decisions/0014](decisions/0014-run-outcomes-and-model-contracts.md)).
 - **Migrations.** `mediatheque:install` publishes the migrations; the package does not load them itself. The application owns its schema and can add its own columns (a tenant id, for example) in the same migration ([decisions/0015](decisions/0015-new-install-schema-attributes-and-uploads.md)).
 - **Global scopes.** Package workers load models through the morph map and without global scopes, so a tenant scope that depends on the current request does not hide media from queued jobs.
 - **Path formatter.** Receives the media and the file: `{media.uid}`, `{media.tenant_id}` (a column's raw value, or the model's accessor when no column has that name, such as `{media.tenant_uid}`), `{type}`, `{handle}`, `{index}` (`-2` in a group, empty otherwise), `{extension}`, `{date(Y/m)}`. It builds originals with `file_path_format`, and each run's prefix with `run_path_format` (the media's placeholders and `{run}`). Every driver writes a run's files under its prefix: remote transcoders with their own file names, the `ffmpeg` driver with the last segment of `file_path_format`. A placeholder that names a missing attribute, or a value that would leave its directory, throws. Paths are recorded, so consumers never rebuild them.
 - **Operations of the `ffmpeg` driver.** An application's operation implements `Transcoders\Ffmpeg\Operation` (and `ChecksRequirements` to check its options before its input is copied), and registers under a name of its own in `transcoders.ffmpeg.operations`: `'app.bumper' => Bumper::class`. A name can't replace a built-in operation. Other drivers don't run them ([decisions/0027](decisions/0027-custom-operations-and-run-options.md)).
 - **Types and pipelines.** An application adds its own in the config, under `types` and `pipelines`, and removes a default one with `false`: `'paper' => ['mimes' => ['application/pdf'], 'pipeline' => 'document']`. A pipeline's renditions run the operations of its transcoder.
 - **Transcoders.** A driver implements `Contracts\Transcoder` and registers under a name with `TranscoderManager::extend()`, from a service provider: `app(TranscoderManager::class)->extend('cloud', fn (Container $app) => $app->make(CloudTranscoder::class))`. A pipeline names it in its `transcoder` key. `laravel-eclair` registers `eclair` this way.
-- **Probers and URLs.** The `Prober` and `UrlGenerator` contracts are bound in the container: an application binds its own implementation in a service provider, and the package resolves it everywhere.
+- **Probers and URLs.** The `Prober` and `UrlGenerator` contracts are bound in the container: an application binds its own implementation in a service provider, and the package resolves it. One exception: the `ffmpeg` driver probes the files it writes with the package's local prober, on the worker, since the bound `Prober` can be remote.
 - **Ingest.** The `Ingestor` contract is bound in the container too, and has only `ingest()`. An application that binds its own replaces `Mediatheque::ingest()`; `replaceOriginal()` doesn't go through it, and keeps validating and storing files as the package does.
 - **URL signers** for CDNs that sign their own URLs, by disk in `urls.signers` ([#129](https://github.com/folkloreinc/laravel-mediatheque/issues/129)).
 - **Planned.** `Mediatheque::extend*()` methods: which ones 2.0 has is decided before the release candidate ([roadmap](roadmap.md#parity-with-1x)). Disks are Laravel's: a source is a disk of `config/filesystems.php`.
@@ -702,13 +702,15 @@ The package merges its defaults deeply with the application's file, so a publish
 
 ## Package layout
 
+What semver covers at 2.0 is listed in [public-api.md](public-api.md); every other class is marked `@internal`.
+
 ```
 src/                                  PSR-4: Folklore\Mediatheque\
   Contracts/                          Public contracts: Mediatheque, Ingestor, Prober, Transcoder, Recorder,
                                       UrlGenerator, UrlSigner; Models/ (Media, File, PipelineRun, PipelineJob)
   Models/                             Media, File, PipelineRun, PipelineJob
   Enums/                              MediaStatus, Visibility, PipelineStatus, JobStatus, ProbeKind,
-                                      TranscoderErrorCode, ProgressReporting, RejectionReason
+                                      TranscoderErrorCode, ProgressReporting, RejectionReason, ImportMode
   Events/
   Exceptions/
   Facades/                            Mediatheque

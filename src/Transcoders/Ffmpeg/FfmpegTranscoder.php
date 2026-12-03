@@ -32,6 +32,8 @@ use InvalidArgumentException;
  *
  * It runs the built-in operations and the application's, from
  * `transcoders.ffmpeg.operations` (docs/decisions/0027).
+ *
+ * @internal
  */
 class FfmpegTranscoder implements Transcoder
 {

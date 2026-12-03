@@ -31,6 +31,9 @@ class FakePipelineJob implements PipelineJob
 
     public ?CarbonImmutable $endedAt = null;
 
+    /**
+     * @internal
+     */
     public function __construct(
         public FakePipelineRun $run,
         public Rendition $rendition,

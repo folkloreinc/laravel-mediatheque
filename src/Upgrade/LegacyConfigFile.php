@@ -15,6 +15,8 @@ use RuntimeException;
  * machine where none of the variables is set, and the keys whose value is
  * an `env()` call are listed with their variable, so the rewritten file
  * keeps reading it.
+ *
+ * @internal
  */
 final class LegacyConfigFile
 {

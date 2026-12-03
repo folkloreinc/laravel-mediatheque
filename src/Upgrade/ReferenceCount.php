@@ -5,6 +5,8 @@ namespace Folklore\Mediatheque\Upgrade;
 /**
  * The references to media by id that `mediatheque:upgrade --references`
  * found in a column.
+ *
+ * @internal
  */
 final readonly class ReferenceCount
 {

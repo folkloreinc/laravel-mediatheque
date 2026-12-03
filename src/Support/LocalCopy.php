@@ -5,6 +5,8 @@ namespace Folklore\Mediatheque\Support;
 /**
  * A local path of a file on a disk. A temporary copy is removed by
  * cleanup(); a file of a local disk is left where it is.
+ *
+ * @internal
  */
 final class LocalCopy
 {

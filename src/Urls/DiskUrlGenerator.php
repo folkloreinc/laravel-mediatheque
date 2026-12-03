@@ -30,6 +30,8 @@ use Illuminate\Support\Facades\Date;
  *   signs its own URLs, a temporary URL is the disk's public URL (its `url`,
  *   the CDN) signed by it, with the `Content-Disposition` of a download,
  *   whether or not the disk can sign URLs itself.
+ *
+ * @internal
  */
 class DiskUrlGenerator implements UrlGenerator
 {

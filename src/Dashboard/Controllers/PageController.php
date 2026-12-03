@@ -10,6 +10,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 /**
  * The dashboard's page and its precompiled assets, served from `dist/`:
  * the application builds nothing.
+ *
+ * @internal
  */
 final class PageController
 {

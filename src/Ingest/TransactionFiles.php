@@ -22,6 +22,8 @@ use Throwable;
  * connection's transaction events rather than Laravel's `afterRollBack()`:
  * Laravel 12 drops the rollback callbacks of a nested transaction that
  * committed when the transaction enclosing it rolls back.
+ *
+ * @internal
  */
 class TransactionFiles
 {

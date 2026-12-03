@@ -23,6 +23,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * most `--limit` of them, the least recently probed first, so a schedule
  * spreads the requests to the providers and their quotas. The application
  * schedules it.
+ *
+ * @internal
  */
 #[AsCommand(name: 'mediatheque:refresh-embeds')]
 class RefreshEmbedsCommand extends Command

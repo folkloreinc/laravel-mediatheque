@@ -6,6 +6,8 @@ namespace Folklore\Mediatheque\Upgrade;
  * Reads a column of a row of the query builder. Drivers return the same
  * column as different types: an integer or a string on MySQL, a boolean or
  * an integer for 1.x booleans.
+ *
+ * @internal
  */
 final class Row
 {

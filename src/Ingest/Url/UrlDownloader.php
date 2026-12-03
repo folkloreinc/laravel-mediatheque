@@ -34,6 +34,8 @@ use Throwable;
  *   downloaded whole.
  * - The whole download has the policy's timeout, and each connection its
  *   connection timeout.
+ *
+ * @internal
  */
 class UrlDownloader
 {

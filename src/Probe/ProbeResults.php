@@ -29,6 +29,8 @@ use Illuminate\Database\Eloquent\Model;
  *
  * Only a `pending` media is updated, and the status moves in one
  * conditional update, so a repeated or concurrent probe changes nothing.
+ *
+ * @internal
  */
 class ProbeResults
 {

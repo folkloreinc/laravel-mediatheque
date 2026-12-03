@@ -19,6 +19,8 @@ use stdClass;
  * A path is the keys from the column's root, joined by dots, with `*` for
  * the index of a list (`blocks.*.media`). A pattern is a path where `*`
  * also matches any one key.
+ *
+ * @internal
  */
 final class ReferenceRewriter
 {

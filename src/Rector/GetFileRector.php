@@ -22,6 +22,8 @@ use Rector\Rector\AbstractRector;
  * (docs/upgrade.md). Only a handle written in the code is rewritten: one
  * known at runtime may be a 1.x handle, which the compatibility layer reads
  * and file() doesn't.
+ *
+ * @internal
  */
 final class GetFileRector extends AbstractRector
 {

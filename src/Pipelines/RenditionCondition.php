@@ -28,6 +28,8 @@ final readonly class RenditionCondition
 
     /**
      * @param  array<array-key, mixed>  $when
+     *
+     * @internal
      */
     public static function fromArray(string $rendition, array $when): self
     {
@@ -59,6 +61,9 @@ final readonly class RenditionCondition
         );
     }
 
+    /**
+     * @internal
+     */
     public function isEmpty(): bool
     {
         return $this->kinds === [] && $this->mimes === [] && $this->minDuration === null && $this->maxDuration === null;
@@ -69,6 +74,8 @@ final readonly class RenditionCondition
      * not report doesn't match.
      *
      * @param  array<string, mixed>  $metadata  Canonical keys
+     *
+     * @internal
      */
     public function matches(array $metadata): bool
     {

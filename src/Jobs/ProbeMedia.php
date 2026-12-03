@@ -43,6 +43,8 @@ use Throwable;
  * With `refresh`, it probes an embed that is `ready` again: its run is
  * marked, and its outcome updates the embed's metadata without changing its
  * status (EmbedRefreshes, docs/decisions/0031).
+ *
+ * @internal
  */
 class ProbeMedia implements ShouldQueue
 {

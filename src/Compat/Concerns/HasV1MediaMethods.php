@@ -25,6 +25,8 @@ use SplFileInfo;
  * @phpstan-require-extends Model
  *
  * @phpstan-require-implements Media
+ *
+ * @internal
  */
 trait HasV1MediaMethods
 {

@@ -37,6 +37,8 @@ use Folklore\Mediatheque\Transcoders\Ffmpeg\VideoSource;
  *
  * The defaults, `passthrough`, `start` and `duration` are those of Eclair's
  * `video.transcode` (docs/decisions/0026 and 0028).
+ *
+ * @internal
  */
 class VideoTranscode implements Operation
 {

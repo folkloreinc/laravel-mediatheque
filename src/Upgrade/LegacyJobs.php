@@ -13,6 +13,8 @@ use Folklore\Mediatheque\Transcoders\Ffmpeg\FfmpegTranscoder;
  * The package's own jobs have an operation. Custom jobs (subclasses of
  * `Support\PipelineJob`), `WebFonts` and `MediaConvert` have none: a 1.x job
  * becomes a custom operation of the `ffmpeg` transcoder (docs/upgrade.md).
+ *
+ * @internal
  */
 final class LegacyJobs
 {

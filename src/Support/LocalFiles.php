@@ -11,6 +11,8 @@ use RuntimeException;
  * Local copies of files on disks, for the tools that read local paths, and
  * temporary files. Every copy and temporary file lives in the package's
  * temporary directory and is removed by its owner, also when a job fails.
+ *
+ * @internal
  */
 final class LocalFiles
 {

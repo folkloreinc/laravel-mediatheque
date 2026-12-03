@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Schema;
  * in the morph map, and it may not be the class the application configures
  * now: the default 1.x classes, and the types given to the command, count
  * too.
+ *
+ * @internal
  */
 final readonly class LegacyTables
 {

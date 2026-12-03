@@ -23,6 +23,8 @@ use RuntimeException;
  *
  * The `image` pipeline runs it for the HEIC, HEIF and AVIF images phones
  * take (docs/decisions/0009).
+ *
+ * @internal
  */
 class ImageConvert implements Operation
 {

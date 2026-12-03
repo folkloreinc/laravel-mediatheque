@@ -10,6 +10,8 @@ use Folklore\Mediatheque\Transcoders\Ffmpeg\OperationFailed;
 /**
  * Extracts frames of a video as JPEG images, upright and fitted in
  * `max_width` and `max_height`.
+ *
+ * @internal
  */
 abstract class VideoFrames
 {

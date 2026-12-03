@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Date;
  * URLs on the fake's disks. Temporary URLs carry their expiry and a fake
  * signature, so tests can tell them apart, and the name a download URL saves
  * its file under (`download`).
+ *
+ * @internal
  */
 class FakeUrlGenerator implements UrlGenerator
 {

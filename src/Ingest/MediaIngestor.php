@@ -43,6 +43,8 @@ use Throwable;
  *    transaction. If saving fails, the stored file is deleted: a rejected or
  *    failed ingest leaves neither a file nor a row.
  * 5. After the commit: `MediaCreated`, and the probe job.
+ *
+ * @internal
  */
 class MediaIngestor implements Ingestor
 {

@@ -35,6 +35,8 @@ use Throwable;
  * snapshot), `name`, `pipelinable_type` and `progress`. Going back to 1.x
  * means restoring the backup: the migration's down() doesn't undo the
  * conversion.
+ *
+ * @internal
  */
 final class Converter
 {

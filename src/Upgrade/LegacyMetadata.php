@@ -9,6 +9,8 @@ use Folklore\Mediatheque\Metadata\MetadataKey;
  * row per name, with its value in the column of its type (`value_integer`,
  * `value_json`…). 2.0 keeps metadata as JSON, with the canonical keys
  * (docs/architecture.md#metadata-keys).
+ *
+ * @internal
  */
 final class LegacyMetadata
 {

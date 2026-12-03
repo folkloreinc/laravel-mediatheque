@@ -55,6 +55,8 @@ class FakeMedia implements Media
      * @param  array<string, mixed>  $data
      * @param  array<string, mixed>  $attributes  The application's columns, given to ingest
      * @param  array<string, mixed>|null  $transform  The edits of its image, as Panneau 5 stores them
+     *
+     * @internal
      */
     public function __construct(
         public int $id,

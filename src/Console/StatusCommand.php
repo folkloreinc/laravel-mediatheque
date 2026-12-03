@@ -15,6 +15,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * What the package is doing, in the terminal (docs/decisions/0017): media
  * by status, runs in progress and stuck, what ended in the period, and the
  * latest failures.
+ *
+ * @internal
  */
 #[AsCommand(name: 'mediatheque:status')]
 class StatusCommand extends Command

@@ -20,6 +20,8 @@ use Illuminate\Queue\InteractsWithQueue;
  *
  * A file that a file row records by the time the job runs is kept, and
  * running it twice changes nothing.
+ *
+ * @internal
  */
 class DeleteRunFiles implements ShouldQueue
 {

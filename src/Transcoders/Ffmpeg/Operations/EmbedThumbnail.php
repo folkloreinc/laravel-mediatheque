@@ -35,6 +35,8 @@ use RuntimeException;
  *   or GIF is converted to JPEG with Imagick; anything else fails.
  * - An embed without a thumbnail fails with `provider_unavailable`, as
  *   Eclair's operation does.
+ *
+ * @internal
  */
 class EmbedThumbnail implements Operation, ReadsNoFile
 {

@@ -6,6 +6,9 @@ use InvalidArgumentException;
 
 class InvalidReference extends InvalidArgumentException implements MediathequeException
 {
+    /**
+     * @internal
+     */
     public static function for(string $value): self
     {
         return new self(sprintf(

@@ -10,6 +10,8 @@ use Symfony\Component\Process\ExecutableFinder;
  * The binaries of `config('mediatheque.binaries')`, found before they run: a
  * missing binary is a server problem, which throws so the job is retried,
  * rather than a file that fails.
+ *
+ * @internal
  */
 final class Binaries
 {

@@ -51,6 +51,8 @@ use Throwable;
  *
  * It does not go through the bound `Ingestor`: an application that binds
  * its own changes `ingest()`, not `replaceOriginal()`.
+ *
+ * @internal
  */
 class OriginalReplacer
 {

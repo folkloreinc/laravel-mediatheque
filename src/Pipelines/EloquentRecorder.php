@@ -54,6 +54,8 @@ use InvalidArgumentException;
  * files are recorded, the recorder reads the media's visibility again, after
  * the commit, and queues ApplyVisibility if it changed since: a change that
  * commits later queues its own job, which finds the files.
+ *
+ * @internal
  */
 class EloquentRecorder implements Recorder
 {

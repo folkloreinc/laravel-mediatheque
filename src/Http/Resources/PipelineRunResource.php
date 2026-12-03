@@ -13,6 +13,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * order of its definition. `duration` is in seconds.
  *
  * @property PipelineRun $resource
+ *
+ * @internal
  */
 class PipelineRunResource extends JsonResource
 {

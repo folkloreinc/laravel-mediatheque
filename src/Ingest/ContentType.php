@@ -9,6 +9,8 @@ use Symfony\Component\Mime\MimeTypes;
  * sniffed with `fileinfo`, and the extension it is stored with, derived from
  * that mime. The client's file name, extension and `Content-Type` are never
  * read.
+ *
+ * @internal
  */
 final class ContentType
 {

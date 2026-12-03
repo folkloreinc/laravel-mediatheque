@@ -22,6 +22,8 @@ use InvalidArgumentException;
  * files follow in a queued job (ApplyVisibility). The files of a run in
  * progress are written with the visibility of its start; the recorder
  * queues the same job when it records them.
+ *
+ * @internal
  */
 class VisibilityChanger
 {

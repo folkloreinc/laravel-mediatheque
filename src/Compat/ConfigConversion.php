@@ -6,6 +6,8 @@ namespace Folklore\Mediatheque\Compat;
  * A 1.x config read in the 2.0 shape (LegacyConfig): the overrides of the
  * 2.0 defaults, the disks that stand for the 1.x sources, and what couldn't
  * be converted.
+ *
+ * @internal
  */
 final readonly class ConfigConversion
 {

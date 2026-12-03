@@ -15,6 +15,8 @@ class FakeFile implements File
 {
     /**
      * @param  array<string, mixed>  $metadata
+     *
+     * @internal
      */
     public function __construct(
         public FakeMedia $media,

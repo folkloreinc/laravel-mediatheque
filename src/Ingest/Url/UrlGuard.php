@@ -25,6 +25,8 @@ use Folklore\Mediatheque\Exceptions\FileRejected;
  *
  * The target's URL, the one requested, is rebuilt from the checked scheme,
  * host, path and query.
+ *
+ * @internal
  */
 class UrlGuard
 {

@@ -13,6 +13,8 @@ use Folklore\Mediatheque\Transcoders\Ffmpeg\OperationFailed;
 /**
  * `audio.transcode`: web audio, `codec: mp3` (default, VBR quality 2) or
  * `aac` (M4A, `bitrate` 128k by default).
+ *
+ * @internal
  */
 class AudioTranscode implements Operation
 {

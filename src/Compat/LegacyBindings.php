@@ -15,6 +15,8 @@ use Illuminate\Contracts\Container\Container;
  * `config('mediatheque.models')`. A binding of the media or file contract
  * is honored, with a deprecation, while the config names the package's own
  * model: a model the config names wins.
+ *
+ * @internal
  */
 final class LegacyBindings
 {

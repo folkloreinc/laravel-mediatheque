@@ -28,6 +28,8 @@ use Symfony\Component\Process\Process;
  * Poppler is optional: a document is ready without its thumbnails, so a
  * server without it fails the rendition, before its input is copied, and a
  * run produces it once Poppler is installed.
+ *
+ * @internal
  */
 class DocumentThumbnails implements ChecksRequirements, Operation
 {

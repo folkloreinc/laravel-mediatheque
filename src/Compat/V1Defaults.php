@@ -9,6 +9,8 @@ namespace Folklore\Mediatheque\Compat;
  * (LegacyConfig).
  *
  * The 1.x classes don't exist any more: they are named here as strings.
+ *
+ * @internal
  */
 final class V1Defaults
 {

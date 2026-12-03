@@ -11,6 +11,8 @@ namespace Folklore\Mediatheque\Ingest\Url;
  * IPv6 addresses that embed an IPv4 one (mapped, 6to4, Teredo), unless the
  * IPv4 address of NAT64 is public. PHP's `FILTER_FLAG_GLOBAL_RANGE` is
  * checked too, and the list below covers what it lets through.
+ *
+ * @internal
  */
 final class PublicAddress
 {

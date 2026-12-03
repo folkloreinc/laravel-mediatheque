@@ -8,6 +8,8 @@ use InvalidArgumentException;
  * The ThumbHash encoder (https://evanw.github.io/thumbhash/), ported from
  * evanw's reference implementation (MIT): the same pixels give the same
  * bytes. Rounding follows JavaScript's `Math.round()`.
+ *
+ * @internal
  */
 final class ThumbHash
 {
