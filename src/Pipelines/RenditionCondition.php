@@ -74,8 +74,6 @@ final readonly class RenditionCondition
      * not report doesn't match.
      *
      * @param  array<string, mixed>  $metadata  Canonical keys
-     *
-     * @internal
      */
     public function matches(array $metadata): bool
     {
