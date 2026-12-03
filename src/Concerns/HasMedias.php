@@ -205,6 +205,8 @@ trait HasMedias
 
     /**
      * The rows of `medias_pivot` that attach media to this model.
+     *
+     * @internal
      */
     protected function mediaPivotRows(): Builder
     {

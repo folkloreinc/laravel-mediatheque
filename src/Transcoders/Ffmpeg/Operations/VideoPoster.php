@@ -10,6 +10,8 @@ use Folklore\Mediatheque\Transcoders\Ffmpeg\OperationContext;
 /**
  * `video.poster`: one JPEG frame, at `time` seconds, or at a tenth of the
  * video (10 seconds at most) by default.
+ *
+ * @internal
  */
 class VideoPoster extends VideoFrames implements Operation
 {

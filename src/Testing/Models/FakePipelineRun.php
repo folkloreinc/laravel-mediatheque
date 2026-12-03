@@ -41,6 +41,8 @@ class FakePipelineRun implements PipelineRun
     /**
      * @param  array<string, Rendition>  $renditions  Closed under `from`, with the run's options merged in
      * @param  array<string, array<string, mixed>>  $options  The run's options, by rendition (docs/decisions/0027)
+     *
+     * @internal
      */
     public function __construct(
         public string $key,

@@ -4,6 +4,8 @@ namespace Folklore\Mediatheque\Upgrade;
 
 /**
  * What `mediatheque:upgrade --check` found in a 1.x database.
+ *
+ * @internal
  */
 final readonly class Report
 {

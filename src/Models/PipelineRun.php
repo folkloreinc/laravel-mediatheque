@@ -56,6 +56,9 @@ use LogicException;
  */
 class PipelineRun extends Model implements PipelineRunContract
 {
+    /**
+     * @internal
+     */
     public const string UID_PREFIX = 'run';
 
     /**
@@ -141,6 +144,8 @@ class PipelineRun extends Model implements PipelineRunContract
      * @param  array<string, Rendition>  $renditions  With the run's options merged in
      * @param  array<string, array<string, mixed>>  $options  The run's options, by rendition
      * @return array{transcoder: string, source: string|null, renditions: array<string, array<string, mixed>>, main: string|null, options?: array<string, array<string, mixed>>}
+     *
+     * @internal
      */
     public static function snapshot(PipelineDefinition $pipeline, array $renditions, array $options = []): array
     {
@@ -211,6 +216,8 @@ class PipelineRun extends Model implements PipelineRunContract
      * the new run with them (docs/decisions/0027).
      *
      * @return array<string, array<string, mixed>>
+     *
+     * @internal
      */
     public function runOptions(): array
     {
@@ -221,6 +228,8 @@ class PipelineRun extends Model implements PipelineRunContract
      * Whether this probe run refreshes an embed that was probed before
      * (docs/decisions/0031): its outcome goes to EmbedRefreshes, and never
      * moves the media back to `pending` or `failed`.
+     *
+     * @internal
      */
     public function isRefresh(): bool
     {
@@ -233,6 +242,8 @@ class PipelineRun extends Model implements PipelineRunContract
      * (docs/decisions/0030). retry() creates the new run with it.
      *
      * @return array{mode: string, rendition: string}|null
+     *
+     * @internal
      */
     public function embedImport(): ?array
     {
@@ -246,6 +257,8 @@ class PipelineRun extends Model implements PipelineRunContract
     /**
      * The name of the main rendition of the run's pipeline, when the run was
      * created: the media's status follows it (docs/decisions/0014).
+     *
+     * @internal
      */
     public function mainRendition(): ?string
     {
@@ -255,6 +268,8 @@ class PipelineRun extends Model implements PipelineRunContract
     /**
      * For a pending probe: the pipeline to run once it completes, when
      * ingest chose one.
+     *
+     * @internal
      */
     public function nextPipeline(): ?string
     {
@@ -322,6 +337,8 @@ class PipelineRun extends Model implements PipelineRunContract
 
     /**
      * Whether every job of the run has a final status.
+     *
+     * @internal
      */
     public function allJobsEnded(): bool
     {
@@ -330,6 +347,8 @@ class PipelineRun extends Model implements PipelineRunContract
 
     /**
      * Whether a job of the run has this status.
+     *
+     * @internal
      */
     public function hasJobWithStatus(JobStatus $status): bool
     {

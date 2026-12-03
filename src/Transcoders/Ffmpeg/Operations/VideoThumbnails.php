@@ -11,6 +11,8 @@ use Folklore\Mediatheque\Transcoders\Ffmpeg\OperationContext;
 /**
  * `video.thumbnails`: `count` JPEG frames (5 by default), spread evenly over
  * the video, as a group with indexes from 0.
+ *
+ * @internal
  */
 class VideoThumbnails extends VideoFrames implements Operation
 {

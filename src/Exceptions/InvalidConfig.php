@@ -10,6 +10,9 @@ use InvalidArgumentException;
  */
 class InvalidConfig extends InvalidArgumentException implements MediathequeException
 {
+    /**
+     * @internal
+     */
     public static function at(string $key, string $expected): self
     {
         return new self(sprintf('The config value mediatheque.%s is invalid: %s.', $key, $expected));

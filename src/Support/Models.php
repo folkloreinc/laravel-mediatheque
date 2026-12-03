@@ -63,6 +63,8 @@ final class Models
 
     /**
      * A table of the package, with the configured prefix.
+     *
+     * @internal
      */
     public static function table(string $name): string
     {

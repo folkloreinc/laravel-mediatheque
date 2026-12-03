@@ -20,6 +20,8 @@ use Throwable;
  * A file its disk doesn't have any more is skipped. A file whose
  * visibility can't be set fails the job, which is retried: a media made
  * private never keeps a public file silently.
+ *
+ * @internal
  */
 class ApplyVisibility implements ShouldQueue
 {

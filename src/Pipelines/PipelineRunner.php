@@ -27,6 +27,8 @@ use InvalidArgumentException;
  * - A run is never retried in place: running a pipeline again is a new run.
  * - Options of one run are merged into its renditions' and recorded in its
  *   snapshot, so a retry reproduces them (docs/decisions/0027).
+ *
+ * @internal
  */
 class PipelineRunner
 {

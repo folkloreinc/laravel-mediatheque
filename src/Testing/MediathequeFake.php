@@ -97,6 +97,9 @@ class MediathequeFake implements Fake, Mediatheque
     /** @var (Closure(Builder<covariant Model>, string): mixed)|null */
     private ?Closure $monitoringScope = null;
 
+    /**
+     * @internal
+     */
     public function __construct(
         private readonly Config $config,
         private readonly Dispatcher $events,
@@ -130,6 +133,8 @@ class MediathequeFake implements Fake, Mediatheque
     /**
      * The ingest step of the fake. A file whose mime matches no type is
      * rejected, as the package does, with `IngestRejected`.
+     *
+     * @internal
      */
     public function ingestSource(Source $source, IngestOptions $options): Media
     {
@@ -793,6 +798,8 @@ class MediathequeFake implements Fake, Mediatheque
      * for tests of transcoders and of the recorder.
      *
      * @param  list<string>|null  $renditions
+     *
+     * @internal
      */
     public function createRun(Media $media, PipelineDefinition $pipeline, ?array $renditions = null): FakePipelineRun
     {

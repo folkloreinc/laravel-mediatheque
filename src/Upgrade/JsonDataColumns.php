@@ -18,6 +18,8 @@ use Throwable;
  * on `laravel-folklore`), so `mediatheque:upgrade --references` leaves them
  * alone. The package doesn't depend on `laravel-json-data`: the cast is
  * compared by name.
+ *
+ * @internal
  */
 final class JsonDataColumns
 {

@@ -9,6 +9,8 @@ use Folklore\Mediatheque\Enums\ProbeKind;
  * any request (docs/decisions/0029). The rules are those of Eclair's
  * providers, so an embed has the same provider, id and canonical URL
  * whichever prober reads it.
+ *
+ * @internal
  */
 final class EmbedProviders
 {

@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
  * `12.0` is read back as `12.0`, not `12`.
  *
  * @implements CastsAttributes<array<string, mixed>|null, array<array-key, mixed>|null>
+ *
+ * @internal
  */
 class Json implements CastsAttributes
 {

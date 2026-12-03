@@ -31,6 +31,9 @@ class FakeTranscoder implements Transcoder
     /** Runs are submitted, and their renditions stay queued. */
     public bool $hold = false;
 
+    /**
+     * @internal
+     */
     public function __construct(
         private readonly Recorder $recorder,
         private readonly Filesystems $filesystems,

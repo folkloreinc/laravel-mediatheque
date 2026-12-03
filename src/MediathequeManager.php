@@ -29,6 +29,8 @@ use InvalidArgumentException;
 /**
  * The package's entry point, behind the `Mediatheque` facade, on the
  * application's Eloquent models.
+ *
+ * @internal
  */
 class MediathequeManager implements Mediatheque
 {

@@ -9,7 +9,7 @@ Version 2 is in development on the `v2.x` branch. Its pilot project is Niche. 1.
 | [current-state.md](current-state.md) | Audit of 1.x: schema, public API, pipelines, known limits |
 | [architecture.md](architecture.md) | Design of 2.0: model, ingest, probe, renditions, transcoders, URLs, HTTP, events, testing |
 | [decisions/](decisions/) | One file per decision |
-| [public-api.md](public-api.md) | Proposal: what semver covers at 2.0, what is `@internal`, and where the package goes around its contracts ([#181](https://github.com/folkloreinc/laravel-mediatheque/issues/181)) |
+| [public-api.md](public-api.md) | What semver covers at 2.0, what is `@internal`, and the limits of the contracts ([#181](https://github.com/folkloreinc/laravel-mediatheque/issues/181)) |
 | [roadmap.md](roadmap.md) | The plan of 2.0: slices by theme, and the release that shipped each item |
 | [upgrade.md](upgrade.md) | Upgrading a project from 1.x (draft, filled as 2.0 lands) |
 

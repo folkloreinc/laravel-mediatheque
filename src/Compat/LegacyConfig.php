@@ -34,6 +34,8 @@ use Illuminate\Support\Arr;
  * Given the keys whose 1.x value is an `env()` call (LegacyConfigFile), the
  * 2.0 keys they become keep reading their variable, even with the value of
  * a 1.x default: another environment may set it.
+ *
+ * @internal
  */
 final class LegacyConfig
 {

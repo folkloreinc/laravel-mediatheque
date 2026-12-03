@@ -23,6 +23,8 @@ use Throwable;
  * With `--upgrade`, for an application that has the 1.x tables, it publishes
  * the migration that adds the 2.0 columns to them instead of the one that
  * creates the tables (docs/decisions/0002, docs/upgrade.md).
+ *
+ * @internal
  */
 #[AsCommand(name: 'mediatheque:install')]
 class InstallCommand extends Command

@@ -8,6 +8,8 @@ namespace Folklore\Mediatheque\Ingest\Url;
  * The downloader resolves a host once, checks every address, and connects
  * to the one it checked (docs/decisions/0032). Bind another resolver in the
  * container to resolve names differently, or in tests.
+ *
+ * @internal
  */
 class HostResolver
 {

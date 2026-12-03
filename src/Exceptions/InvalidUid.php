@@ -6,6 +6,9 @@ use InvalidArgumentException;
 
 class InvalidUid extends InvalidArgumentException implements MediathequeException
 {
+    /**
+     * @internal
+     */
     public static function prefix(string $prefix): self
     {
         return new self(sprintf(

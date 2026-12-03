@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Builder;
  * A type of the 2.0 config, as 1.x code reads it.
  *
  * @deprecated Use Mediatheque::ingest(). Removed in 3.0.
+ *
+ * @internal
  */
 final readonly class LegacyType implements Type
 {

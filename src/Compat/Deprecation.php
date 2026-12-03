@@ -10,6 +10,8 @@ namespace Folklore\Mediatheque\Compat;
  * `deprecations` channel (`LOG_DEPRECATIONS_CHANNEL`), and which tests can
  * show (`LOG_DEPRECATIONS_WHILE_TESTING`). Each message is reported once per
  * process, so a loop over media logs it once.
+ *
+ * @internal
  */
 final class Deprecation
 {

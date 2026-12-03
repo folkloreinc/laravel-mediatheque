@@ -14,6 +14,8 @@ use Folklore\Mediatheque\Metadata\MetadataKey;
  * thumbnails, waveform, probe) weighs one second. An ended rendition is done. A rendition that nothing
  * measured yet counts as not started, so a short rendition that ends first
  * doesn't make the run look done, and the run's progress never goes down.
+ *
+ * @internal
  */
 final class Progress
 {

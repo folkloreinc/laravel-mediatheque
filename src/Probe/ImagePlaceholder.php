@@ -11,6 +11,8 @@ use Throwable;
  * first frame, upright, downsized to fit 100×100, read with Imagick when it
  * is installed, else GD. Null when neither can read it: a placeholder never
  * fails a probe.
+ *
+ * @internal
  */
 final class ImagePlaceholder
 {

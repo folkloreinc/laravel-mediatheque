@@ -17,6 +17,8 @@ use Rector\Rector\AbstractRector;
  * which becomes `$media->original()?->url()`. Rector's RenameMethodRector leaves the
  * calls on a class that has both methods, as the models of the
  * compatibility layer do: this rule renames them.
+ *
+ * @internal
  */
 final class RenameV1MethodsRector extends AbstractRector
 {

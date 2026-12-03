@@ -18,6 +18,9 @@ class MediaInUse extends RuntimeException implements MediathequeException
         parent::__construct($message);
     }
 
+    /**
+     * @internal
+     */
     public static function for(Media $media): self
     {
         return new self($media, sprintf(

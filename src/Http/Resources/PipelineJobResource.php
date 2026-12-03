@@ -12,6 +12,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * `wait` are in seconds.
  *
  * @property PipelineJob $resource
+ *
+ * @internal
  */
 class PipelineJobResource extends JsonResource
 {

@@ -19,6 +19,8 @@ use Rector\Rector\AbstractRector;
  * `$media->metadata('width')` (docs/upgrade.md). `colors` is `palette` in
  * 2.0. `font_family_name` is left: `font_names` is a list, and the
  * compatibility layer still reads it. So is a key known only at runtime.
+ *
+ * @internal
  */
 final class MetadataValueRector extends AbstractRector
 {

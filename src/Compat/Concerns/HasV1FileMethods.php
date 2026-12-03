@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Model;
  * @phpstan-require-extends Model
  *
  * @phpstan-require-implements File
+ *
+ * @internal
  */
 trait HasV1FileMethods
 {

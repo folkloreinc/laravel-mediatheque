@@ -32,6 +32,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * - `--cleanup` drops the 1.x `metadatas` table once the data is converted;
  * - `--references` rewrites the references to media by id that the
  *   application stored in its JSON columns, with `--check` or the conversion.
+ *
+ * @internal
  */
 #[AsCommand(name: 'mediatheque:upgrade')]
 class UpgradeCommand extends Command

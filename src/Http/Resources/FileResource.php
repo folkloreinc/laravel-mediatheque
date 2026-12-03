@@ -52,6 +52,8 @@ class FileResource extends JsonResource
      * disk without `serve`).
      *
      * @param  callable(): ?string  $url
+     *
+     * @internal
      */
     public static function url(callable $url): ?string
     {

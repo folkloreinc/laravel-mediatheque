@@ -7,6 +7,8 @@ use Illuminate\Http\JsonResponse;
 /**
  * An `application/problem+json` response (RFC 9457), the shape of every
  * error of the dashboard's endpoints (docs/decisions/0008, 0017).
+ *
+ * @internal
  */
 final class Problem
 {

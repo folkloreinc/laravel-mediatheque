@@ -10,6 +10,8 @@ namespace Folklore\Mediatheque\Upgrade;
  * 1.x classes don't exist any more, and a stored value must never run code.
  * The properties of the object are read from the incomplete object PHP
  * makes of it.
+ *
+ * @internal
  */
 final readonly class LegacyPipelineDefinition
 {

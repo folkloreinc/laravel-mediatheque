@@ -52,6 +52,8 @@ final readonly class Rendition
      * operation's options.
      *
      * @param  array<array-key, mixed>  $definition
+     *
+     * @internal
      */
     public static function fromArray(string $name, array $definition): self
     {
@@ -111,6 +113,8 @@ final readonly class Rendition
      * @param  array<array-key, mixed>  $options
      *
      * @throws InvalidPipeline
+     *
+     * @internal
      */
     public function withOptions(array $options): self
     {
@@ -172,6 +176,8 @@ final readonly class Rendition
      * `when`, `keep`, `queue` and `role` don't either. A file records the
      * hash of the rendition that produced it, so a rendition whose hash
      * didn't change is not produced again.
+     *
+     * @internal
      */
     public function definitionHash(): string
     {

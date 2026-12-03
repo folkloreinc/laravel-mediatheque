@@ -40,6 +40,8 @@ use Symfony\Component\Process\Process;
  * - A file the tools can't read fails with `input_unreadable`. A missing
  *   binary throws (Binaries), so the job is retried once the server is
  *   fixed.
+ *
+ * @internal
  */
 class LocalProber implements Prober
 {

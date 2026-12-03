@@ -13,6 +13,8 @@ use Illuminate\Database\Query\JoinClause;
  * can't convert, or leaves to the application (docs/upgrade.md). It changes
  * nothing, and reads the 1.x columns only, so it runs before the migration
  * as well as after it.
+ *
+ * @internal
  */
 final readonly class Inspector
 {

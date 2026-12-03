@@ -11,6 +11,8 @@ use Rhukster\DomSanitizer\DOMSanitizer;
  * Removes scripts, event handlers, foreign content and external references
  * from SVG files before they are stored, so they can be served from the
  * application's domain.
+ *
+ * @internal
  */
 class SvgSanitizer
 {

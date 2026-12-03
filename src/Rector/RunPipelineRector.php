@@ -15,6 +15,8 @@ use Rector\Rector\AbstractRector;
 /**
  * `$media->runPipeline($name)` becomes
  * `Mediatheque::runPipeline($media, $name)` (docs/upgrade.md).
+ *
+ * @internal
  */
 final class RunPipelineRector extends AbstractRector
 {

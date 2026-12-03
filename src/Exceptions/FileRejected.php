@@ -17,6 +17,9 @@ class FileRejected extends RuntimeException implements MediathequeException
         parent::__construct($message);
     }
 
+    /**
+     * @internal
+     */
     public static function because(RejectionReason $reason, string $message): self
     {
         return new self($reason, $message);

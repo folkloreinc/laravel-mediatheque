@@ -7,6 +7,8 @@ use InvalidArgumentException;
 /**
  * What a URL import may download (docs/decisions/0032), from
  * `mediatheque.ingest.downloads`, with the hosts of a `Source::url()` call.
+ *
+ * @internal
  */
 final readonly class UrlPolicy
 {

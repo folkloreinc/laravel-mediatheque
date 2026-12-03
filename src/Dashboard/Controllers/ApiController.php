@@ -30,6 +30,8 @@ use InvalidArgumentException;
  * actions of the Mediatheque contract (docs/decisions/0017). They answer
  * the dashboard's page only, and change with it: they are not a versioned
  * API. Runs and media are found within the monitoring scope.
+ *
+ * @internal
  */
 final class ApiController
 {

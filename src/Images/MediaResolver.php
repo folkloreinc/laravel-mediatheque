@@ -39,6 +39,8 @@ use Folklore\Mediatheque\Support\Uid;
  *   a video's poster or thumbnails (docs/decisions/0022).
  *   `laravel-image` adds them to the version of URLs: the version stays the
  *   file's.
+ *
+ * @internal
  */
 class MediaResolver implements SourceResolver
 {

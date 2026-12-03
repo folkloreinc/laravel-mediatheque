@@ -12,6 +12,8 @@ use Illuminate\Http\Request;
  * The application defines `viewMediathequeDashboard` and
  * `operateMediathequeDashboard`. Until it defines one, that one is open in
  * the `local` environment, and closed everywhere else.
+ *
+ * @internal
  */
 final class Gates
 {

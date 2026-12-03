@@ -42,6 +42,8 @@ class Monitoring
      * with the kind `media`, without the application's global scopes.
      *
      * @param  (Closure(Builder<covariant Model>, string): mixed)|null  $scope
+     *
+     * @internal
      */
     public function scopeUsing(?Closure $scope): void
     {

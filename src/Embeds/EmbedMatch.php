@@ -6,6 +6,8 @@ use Folklore\Mediatheque\Enums\ProbeKind;
 
 /**
  * An embed that a provider recognized in a page URL (docs/decisions/0029).
+ *
+ * @internal
  */
 final readonly class EmbedMatch
 {

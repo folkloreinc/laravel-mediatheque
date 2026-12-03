@@ -9,6 +9,8 @@ use Folklore\Mediatheque\Ingest\Source;
 
 /**
  * The Ingestor of the fake, for code that depends on the Ingestor contract.
+ *
+ * @internal
  */
 class FakeIngestor implements Ingestor
 {

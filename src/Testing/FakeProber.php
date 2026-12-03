@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
 /**
  * Returns probe fixtures: plausible metadata for the file's kind, or what
  * the test set with Mediatheque::fake()->probeWith().
+ *
+ * @internal
  */
 class FakeProber implements Prober
 {

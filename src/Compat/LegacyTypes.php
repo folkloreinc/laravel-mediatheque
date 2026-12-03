@@ -15,6 +15,8 @@ use Illuminate\Support\Collection;
  * `setOriginalFile($path)`, ingests the file.
  *
  * @deprecated Use Mediatheque::ingest(). Removed in 3.0.
+ *
+ * @internal
  */
 final readonly class LegacyTypes implements Factory
 {

@@ -18,6 +18,8 @@ use RuntimeException;
  * It reads JPEG (APP1), PNG (`eXIf`, uncompressed XMP `iTXt`), WebP (`EXIF`,
  * `XMP `), TIFF, and HEIF and AVIF (their `Exif` and XMP items). Metadata it
  * can't parse is left as it is.
+ *
+ * @internal
  */
 final class GpsStripper
 {

@@ -15,6 +15,8 @@ use Illuminate\Queue\InteractsWithQueue;
  * media. A path that a file records
  * again by the time the job runs is kept, and deleting a file that is
  * already gone changes nothing.
+ *
+ * @internal
  */
 class DeleteStoredFiles implements ShouldQueue
 {

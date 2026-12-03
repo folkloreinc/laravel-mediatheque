@@ -9,6 +9,8 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Lets a request through when the user passes the dashboard's gate: `view`
  * for every route, and `operate` as well for actions.
+ *
+ * @internal
  */
 final class Authorize
 {

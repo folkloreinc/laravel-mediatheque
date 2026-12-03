@@ -31,6 +31,8 @@ use Stringable;
  *
  * A placeholder that names a missing or empty attribute throws, and so does
  * a value that would leave its directory.
+ *
+ * @internal
  */
 final class PathFormatter
 {

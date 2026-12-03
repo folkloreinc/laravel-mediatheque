@@ -5,6 +5,8 @@ namespace Folklore\Mediatheque\Support;
 /**
  * Links to the package's docs, for messages: the Composer archive has no
  * docs/ folder, so they point to GitHub.
+ *
+ * @internal
  */
 final class Docs
 {

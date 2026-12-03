@@ -7,6 +7,8 @@ namespace Folklore\Mediatheque\Pipelines;
  * (0 by default) for `duration` (until the end by default), as the
  * `start` and `duration` options of `video.transcode` say
  * (docs/decisions/0028). Every other operation keeps the whole input.
+ *
+ * @internal
  */
 final readonly class Span
 {

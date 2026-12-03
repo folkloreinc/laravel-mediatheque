@@ -25,6 +25,8 @@ use Illuminate\Database\Eloquent\Model;
  *
  * Each action reads the run again, so it acts on its current state, and
  * does nothing to a run that has ended (but retry, which needs one).
+ *
+ * @internal
  */
 class RunActions
 {

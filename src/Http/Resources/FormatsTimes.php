@@ -8,6 +8,8 @@ use Carbon\CarbonInterface;
 /**
  * Times as the resources write them: ISO 8601 in UTC, and durations in
  * seconds.
+ *
+ * @internal
  */
 trait FormatsTimes
 {

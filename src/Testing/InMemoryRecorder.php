@@ -37,6 +37,8 @@ use InvalidArgumentException;
  * The fake's recorder, on in-memory models. It follows the rules of the
  * Recorder contract, and passes the same contract tests as the package's
  * recorder.
+ *
+ * @internal
  */
 class InMemoryRecorder implements Recorder
 {

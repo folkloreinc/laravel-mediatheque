@@ -54,6 +54,8 @@ final readonly class PipelineDefinition
      * From the config: `['transcoder' => 'ffmpeg', 'source' => null, 'renditions' => [...]]`.
      *
      * @param  array<array-key, mixed>  $config
+     *
+     * @internal
      */
     public static function fromArray(string $name, array $config, string $defaultTranscoder = 'ffmpeg'): self
     {
@@ -90,6 +92,8 @@ final readonly class PipelineDefinition
      * @param  array<array-key, mixed>  $options
      *
      * @throws InvalidPipeline
+     *
+     * @internal
      */
     public function withOptions(array $options): self
     {
@@ -111,6 +115,9 @@ final readonly class PipelineDefinition
         return new self($this->name, $renditions, $this->transcoder, $this->source);
     }
 
+    /**
+     * @internal
+     */
     public function rendition(string $name): ?Rendition
     {
         return $this->renditions[$name] ?? null;
@@ -124,6 +131,8 @@ final readonly class PipelineDefinition
      *
      * @param  list<string>  $names
      * @return array<string, Rendition>
+     *
+     * @internal
      */
     public function closeUnderFrom(array $names): array
     {
@@ -147,6 +156,8 @@ final readonly class PipelineDefinition
      * The renditions that read from this one, directly or through others.
      *
      * @return list<string>
+     *
+     * @internal
      */
     public function dependentsOf(string $name): array
     {
@@ -169,6 +180,8 @@ final readonly class PipelineDefinition
     /**
      * The rendition a media is played from: the first one with the `main`
      * role that keeps its output. `MediaReady` waits for it.
+     *
+     * @internal
      */
     public function mainRendition(): ?Rendition
     {
@@ -186,6 +199,8 @@ final readonly class PipelineDefinition
      * rendition that keeps its output: otherwise a run would only skip.
      *
      * @param  array<string, mixed>  $metadata  Canonical keys
+     *
+     * @internal
      */
     public function appliesTo(array $metadata): bool
     {
@@ -200,6 +215,8 @@ final readonly class PipelineDefinition
 
     /**
      * @return array{transcoder: string, source: string|null, renditions: array<string, array<string, mixed>>}
+     *
+     * @internal
      */
     public function toArray(): array
     {

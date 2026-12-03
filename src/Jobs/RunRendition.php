@@ -43,6 +43,8 @@ use Throwable;
  *   visibility, then probed and reported to the recorder, an image with
  *   its ThumbHash. A rendition canceled while ffmpeg runs drops its output.
  * - Temporary files are removed, whatever happens.
+ *
+ * @internal
  */
 class RunRendition implements ShouldQueue
 {
