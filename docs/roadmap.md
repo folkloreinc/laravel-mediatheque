@@ -67,7 +67,7 @@ What the pilot needs for its reserved videos. URL import ([#91](https://github.c
 
 - [x] Visibility changes, which update the files and dispatch `MediaVisibilityChanged` ([#119](https://github.com/folkloreinc/laravel-mediatheque/issues/119)), in 2.0.0-alpha.9
 - [x] CDN prefixes for public files: the disk's `url` ([#128](https://github.com/folkloreinc/laravel-mediatheque/issues/128)), in 2.0.0-alpha.10
-- [x] A `UrlSigner` for CDNs that sign their own URLs, set by disk in `urls.signers` ([#129](https://github.com/folkloreinc/laravel-mediatheque/issues/129))
+- [x] A `UrlSigner` for CDNs that sign their own URLs, set by disk in `urls.signers` ([#129](https://github.com/folkloreinc/laravel-mediatheque/issues/129)), in 2.0.0-alpha.20
 - [x] Temporary URLs that download the file, with its name ([#102](https://github.com/folkloreinc/laravel-mediatheque/issues/102)), in 2.0.0-alpha.8
 - [x] The progress of runs: null until measured, weighted by the input's duration, `Media::processing()` for Panneau 5's media field, and `RenditionProgressed` ([decisions/0023](decisions/0023-progress-of-runs.md), [#117](https://github.com/folkloreinc/laravel-mediatheque/issues/117)), in 2.0.0-alpha.9
 - [x] `MediaResource` and `FileResource`, with the meaning of Panneau 5's `MediaInfo` in snake_case, and `Media::failure()`; `laravel-folklore` keeps its legacy shape ([#133](https://github.com/folkloreinc/laravel-mediatheque/issues/133)), in 2.0.0-alpha.10
