@@ -6,6 +6,10 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- The package installs next to Guzzle 8.6: `composer.json` accepts `guzzlehttp/promises` 3 (`^2.0.3|^3.0`) and `guzzlehttp/psr7` 3 (`^2.6|^3.0`). 2.0.0-alpha.20 declared both at their 2.x only, while Guzzle 8.6 requires `guzzlehttp/promises` `^3.2` and `guzzlehttp/psr7` 3: Composer refused the package in a project on Guzzle 8.6, which `guzzlehttp/guzzle` `^8.0` says it supports. Nothing changes in the code.
+
 ## [2.0.0-alpha.20] - 2026-12-04
 
 ### Breaking changes
