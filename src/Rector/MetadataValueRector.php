@@ -40,10 +40,11 @@ final class MetadataValueRector extends AbstractRector
             return null;
         }
 
-        [$media, $key] = $this->metadataCall($node->var) ?? [null, null];
-        if ($media === null || $key === null) {
+        $call = $this->metadataCall($node->var);
+        if ($call === null) {
             return null;
         }
+        [$media, $key] = $call;
 
         // A key known only at runtime may be a 1.x name (`colors`), which
         // metadata() doesn't read: the compatibility layer still does

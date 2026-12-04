@@ -878,7 +878,7 @@ class MediathequeFake implements Fake, Mediatheque
             $this->events->dispatch(new MediaReady($media));
         }
 
-        if ($pipeline !== null && $definition?->appliesTo($media->metadata) === true) {
+        if ($pipeline !== null && $definition->appliesTo($media->metadata)) {
             $this->runPipeline($media, $pipeline);
         }
     }
