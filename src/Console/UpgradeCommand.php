@@ -5,6 +5,7 @@ namespace Folklore\Mediatheque\Console;
 use Folklore\Mediatheque\Compat\ConfigConversion;
 use Folklore\Mediatheque\Compat\LegacyConfig;
 use Folklore\Mediatheque\Support\Docs;
+use Folklore\Mediatheque\Support\LocalFiles;
 use Folklore\Mediatheque\Support\MediathequeConfig;
 use Folklore\Mediatheque\Support\OwnerlessUsages;
 use Folklore\Mediatheque\Upgrade\Converter;
@@ -30,6 +31,8 @@ use Symfony\Component\Console\Attribute\AsCommand;
  * - `--config` rewrites a 1.x `config/mediatheque.php` in the 2.0 shape,
  *   with only the application's overrides;
  * - `--cleanup` drops the 1.x `metadatas` table once the data is converted;
+ * - `--checksums` computes the checksums of the stored files that have
+ *   none, which 1.x never stored, reading each file once (#220);
  * - `--references` rewrites the references to media by id that the
  *   application stored in its JSON columns, with `--check` or the conversion.
  *
@@ -44,6 +47,7 @@ class UpgradeCommand extends Command
                             {--check : List what the upgrade would change or can\'t convert, and change nothing}
                             {--config : Rewrite config/mediatheque.php in the 2.0 shape, with only your overrides}
                             {--cleanup : Drop the 1.x metadatas table, once the converted data is checked}
+                            {--checksums : Compute the checksums of the stored files that have none, reading each file once}
                             {--batch=500 : The number of rows converted in each transaction}
                             {--media-morph=* : Another morph type that 1.x rows use for media}
                             {--file-morph=* : Another morph type that 1.x rows use for files}
@@ -59,14 +63,14 @@ class UpgradeCommand extends Command
 
     public function handle(MediathequeConfig $config, Filesystem $files): int
     {
-        $modes = array_keys(array_filter(['check' => $this->option('check'), 'config' => $this->option('config'), 'cleanup' => $this->option('cleanup')]));
+        $modes = array_keys(array_filter(['check' => $this->option('check'), 'config' => $this->option('config'), 'cleanup' => $this->option('cleanup'), 'checksums' => $this->option('checksums')]));
         if (count($modes) > 1) {
             $this->components->error(sprintf('--%s can\'t be combined: run one at a time.', implode(' and --', $modes)));
 
             return self::FAILURE;
         }
 
-        if (($this->option('config') || $this->option('cleanup')) && ($this->strings('references') !== [] || $this->strings('reference-path') !== [])) {
+        if (($this->option('config') || $this->option('cleanup') || $this->option('checksums')) && ($this->strings('references') !== [] || $this->strings('reference-path') !== [])) {
             $this->components->error('--references runs with --check or the conversion.');
 
             return self::FAILURE;
@@ -105,6 +109,10 @@ class UpgradeCommand extends Command
 
         if ($this->option('cleanup')) {
             return $this->cleanup($tables, $converter, $config);
+        }
+
+        if ($this->option('checksums')) {
+            return $this->checksums($converter);
         }
 
         $unknown = (new Inspector($tables, $config))->unknownMetadataTypes();
@@ -349,7 +357,26 @@ class UpgradeCommand extends Command
 
         $this->rewriteReferences($references, false);
 
-        $this->components->info('The 1.x data is converted. Check it, then drop the 1.x metadatas table with `php artisan mediatheque:upgrade --cleanup`.');
+        $this->components->info('The 1.x data is converted. Compute the checksums of its files with `php artisan mediatheque:upgrade --checksums`, which reads each file once: image URLs need them. Check the data, then drop the 1.x metadatas table with `php artisan mediatheque:upgrade --cleanup`.');
+
+        return self::SUCCESS;
+    }
+
+    private function checksums(Converter $converter): int
+    {
+        $result = $converter->fillChecksums($this->laravel->make(LocalFiles::class));
+        $this->components->twoColumnDetail('Files without a checksum', $result['computed'].' computed');
+
+        if ($result['failed'] !== []) {
+            $this->components->warn(sprintf('%d files can\'t be read from their disk, and keep no checksum: their images get no URL. Restore them, or check their source, then run the command again.', count($result['failed'])));
+            foreach (array_slice($result['failed'], 0, 20, true) as $file => $error) {
+                $this->components->twoColumnDetail($file, $error);
+            }
+
+            return self::FAILURE;
+        }
+
+        $this->components->info('Every stored file has a checksum.');
 
         return self::SUCCESS;
     }
