@@ -23,7 +23,7 @@ This package ships the `media` resolver of `laravel-image` 2, its `SourceResolve
 ### The version is the content's hash
 
 - The version of a media source is the **first 8 hexadecimal characters of the resolved file's SHA-256 `checksum`**. It changes exactly when the content changes, needs no column, and survives copying a database.
-- Every stored file has a checksum. Ingest computes the original's (for an original ingested from a disk, the probe job computes it while it reads the file). The `ffmpeg` driver computes the checksum of each file it writes. When a driver's output has none, the recorder computes it from the stored file.
+- Every stored file has a checksum. Ingest computes the original's (for an original ingested from a disk, the probe job computes it while it reads the file). The `ffmpeg` driver computes the checksum of each file it writes. When a driver's output has none, the recorder computes it from the stored file. Files converted from 1.x, which stored none, get theirs from `mediatheque:upgrade --checksums` (amended on 2026-12-07, [#220](https://github.com/folkloreinc/laravel-mediatheque/issues/220)).
 - A file without a checksum yet (an original from a disk, before its probe) doesn't resolve.
 
 ### Keys name the media's image, or one of its files

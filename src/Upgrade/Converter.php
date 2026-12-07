@@ -10,6 +10,7 @@ use Folklore\Mediatheque\Enums\ProbeKind;
 use Folklore\Mediatheque\Enums\TranscoderErrorCode;
 use Folklore\Mediatheque\Enums\Visibility;
 use Folklore\Mediatheque\Models\PipelineRun;
+use Folklore\Mediatheque\Support\LocalFiles;
 use Folklore\Mediatheque\Support\MediathequeConfig;
 use Folklore\Mediatheque\Support\Uid;
 use Illuminate\Database\Query\Builder;
@@ -420,6 +421,49 @@ final class Converter
         }
 
         return true;
+    }
+
+    /**
+     * The checksums of the stored files that have none: 1.x never stored
+     * one, and the `media` resolver of `laravel-image` needs it for the
+     * version of its URLs (docs/decisions/0013, #220). Each file is read
+     * once from its disk, and only its `checksum` is written: no file is
+     * moved or deleted. A file that can't be read keeps none and is
+     * returned, as `source:path`, with the error; running it again reads
+     * only the files that still have none.
+     *
+     * @return array{computed: int, failed: array<string, string>}
+     */
+    public function fillChecksums(LocalFiles $files): array
+    {
+        $computed = 0;
+        $failed = [];
+
+        $this->tables->query('files')
+            ->whereNull('checksum')
+            ->whereNull('provider')
+            ->whereNotNull('source')
+            ->whereNotNull('path')
+            ->select(['id', 'source', 'path'])
+            ->chunkById($this->batch, function (Collection $rows) use ($files, &$computed, &$failed) {
+                foreach ($rows as $row) {
+                    $source = (string) Row::string($row, 'source');
+                    $path = (string) Row::string($row, 'path');
+
+                    try {
+                        $checksum = $files->checksum($source, $path);
+                    } catch (Throwable $e) {
+                        $failed[$source.':'.$path] = $e->getMessage();
+
+                        continue;
+                    }
+
+                    $this->tables->query('files')->where('id', Row::int($row, 'id'))->whereNull('checksum')->update(['checksum' => $checksum]);
+                    $computed++;
+                }
+            });
+
+        return ['computed' => $computed, 'failed' => $failed];
     }
 
     /**

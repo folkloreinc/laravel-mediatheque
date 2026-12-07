@@ -6,6 +6,10 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- Media converted from 1.x get `laravel-image` URLs. 1.x stored no checksum, and the `media` resolver takes the version of its URLs from the file's checksum, so it refused every converted media (`SourceNotFound`): what fell back on the original, like Panneau's thumbnails, loaded images in full size. `mediatheque:upgrade --checksums` computes the checksums of the stored files that have none, reading each file once from its disk, in batches, and writes only the `checksum` column. It lists the files it can't read, and reads only those still without one when run again. **A project converted with an earlier alpha runs `php artisan mediatheque:upgrade --checksums` once** (#220).
+
 ## [2.0.0-alpha.21] - 2026-12-04
 
 ### Fixed
