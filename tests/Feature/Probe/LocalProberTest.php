@@ -159,6 +159,32 @@ class LocalProberTest extends TestCase
     }
 
     #[Test]
+    public function it_reads_the_page_count_of_a_pdf(): void
+    {
+        $this->requiresBinary('pdfinfo');
+
+        $outcome = $this->probe('media/document.pdf', 'application/pdf');
+
+        $this->assertTrue($outcome->isDone());
+        $this->assertSame(['kind' => 'document', 'mime' => 'application/pdf', 'pages_count' => 2], $outcome->metadata);
+    }
+
+    #[Test]
+    public function a_document_is_probed_without_its_page_count_when_poppler_is_missing_or_cannot_read_it(): void
+    {
+        $this->requiresBinary('pdfinfo');
+
+        $broken = $this->probe('broken.pdf', 'application/pdf', contents: 'Not a PDF');
+        config(['mediatheque.binaries.pdfinfo' => '/missing/pdfinfo']);
+        $withoutPoppler = $this->probe('media/document.pdf', 'application/pdf');
+
+        foreach ([$broken, $withoutPoppler] as $outcome) {
+            $this->assertTrue($outcome->isDone());
+            $this->assertSame(['kind' => 'document', 'mime' => 'application/pdf'], $outcome->metadata);
+        }
+    }
+
+    #[Test]
     public function documents_and_fonts_report_their_kind(): void
     {
         $this->assertSame(['kind' => 'font', 'mime' => 'font/otf'], $this->probe('media/font.otf', 'font/otf')->metadata);

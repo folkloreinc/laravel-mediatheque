@@ -23,9 +23,10 @@ use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 
 /**
- * Probes files in the application, with ffprobe for video and audio, and
- * Imagick or `getimagesize()` for images (docs/decisions/0012). It always
- * answers at once: it never returns a pending outcome.
+ * Probes files in the application, with ffprobe for video and audio,
+ * Imagick or `getimagesize()` for images, and Poppler's pdfinfo for the page
+ * count of a PDF (docs/decisions/0012). It always answers at once: it never
+ * returns a pending outcome.
  *
  * - Width and height are the displayed size, after the rotation of a video
  *   or the EXIF orientation of an image; `rotation` is the video's, and
@@ -40,6 +41,9 @@ use Symfony\Component\Process\Process;
  * - A file the tools can't read fails with `input_unreadable`. A missing
  *   binary throws (Binaries), so the job is retried once the server is
  *   fixed.
+ * - Poppler is optional, as for the thumbnails of documents
+ *   (docs/decisions/0025): without pdfinfo, or for a PDF it can't read, a
+ *   document is probed without `pages_count`, and never fails.
  *
  * @internal
  */
@@ -69,12 +73,13 @@ class LocalProber implements Prober
         }
 
         $kind = self::kindOf($mime);
+        $readsDocument = $kind === ProbeKind::Document && $this->binaries->has('pdfinfo');
 
-        if ($kind !== ProbeKind::Video && $kind !== ProbeKind::Audio && $kind !== ProbeKind::Image) {
+        if ($kind !== ProbeKind::Video && $kind !== ProbeKind::Audio && $kind !== ProbeKind::Image && ! $readsDocument) {
             return ProbeOutcome::done([MetadataKey::Kind->value => $kind->value, MetadataKey::Mime->value => $mime]);
         }
 
-        $url = $kind !== ProbeKind::Image ? $this->remoteInput($source, $path) : null;
+        $url = $kind === ProbeKind::Video || $kind === ProbeKind::Audio ? $this->remoteInput($source, $path) : null;
         if ($url !== null) {
             return $this->probePath($url, $mime);
         }
@@ -100,8 +105,37 @@ class LocalProber implements Prober
         return match ($kind) {
             ProbeKind::Video, ProbeKind::Audio => $this->probeMedia($input, $base),
             ProbeKind::Image => $this->probeImage($input, $mime, $base),
+            ProbeKind::Document => ProbeOutcome::done($base + $this->documentMetadata($input)),
             default => ProbeOutcome::done($base),
         };
+    }
+
+    /**
+     * The page count of a local PDF, from pdfinfo: none without Poppler or
+     * for a file it can't read.
+     *
+     * @return array<string, int>
+     */
+    private function documentMetadata(string $input): array
+    {
+        if (! $this->binaries->has('pdfinfo')) {
+            return [];
+        }
+
+        $process = new Process([$this->binaries->path('pdfinfo'), $input]);
+        $process->setTimeout($this->config->probeTimeout());
+
+        try {
+            $process->run();
+        } catch (ProcessTimedOutException) {
+            return [];
+        }
+
+        if (! $process->isSuccessful() || preg_match('/^Pages:\s+(\d+)/m', $process->getOutput(), $matches) !== 1) {
+            return [];
+        }
+
+        return [MetadataKey::PagesCount->value => (int) $matches[1]];
     }
 
     /**

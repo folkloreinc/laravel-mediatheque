@@ -227,7 +227,7 @@ The package takes no uploads ([decisions/0018](decisions/0018-ingest-only.md)). 
 
 A `Prober` reads a file's technical metadata: kind, mime, dimensions, rotation, duration, frame rate, bitrate, codecs, audio channels, page count, font names, animation.
 
-- The local prober uses ffprobe, Imagick or `getimagesize`, and otfinfo.
+- The local prober uses ffprobe, Imagick or `getimagesize`, otfinfo, and Poppler's `pdfinfo` for the page count of a PDF. Poppler is optional: without it, or for a PDF it can't read, a document is probed without `pages_count` ([decisions/0025](decisions/0025-document-thumbnails-with-poppler.md)).
 - Eclair's prober uses its `probe` endpoint.
 - The probe runs in a queued job.
 

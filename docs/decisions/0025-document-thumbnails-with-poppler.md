@@ -23,4 +23,4 @@ Eclair already has the operation, `document.thumbnails`, with the same defaults,
 - An upgraded site gets a thumbnail of the first page of new documents, and keeps the thumbnails of every page 1.x made. A site that shows other pages sets `count`.
 - An Eclair pipeline reads `count: 'all'` as no `count`: Eclair's default is every page.
 - Options of 1.x's job that Poppler doesn't have (`background`, `font`, `flatten`, `trim`) are dropped: pages are rendered on white.
-- The page count of documents (1.x's `pages_count`) is still to come: the probe doesn't read it yet.
+- The local prober reads the page count of a PDF (1.x's `pages_count`) with the same `pdfinfo`, under the same rule: without Poppler, or for a PDF it can't read, the document is probed without it, and its probe doesn't fail (amended on 2026-12-16, [#224](https://github.com/folkloreinc/laravel-mediatheque/issues/224)).
