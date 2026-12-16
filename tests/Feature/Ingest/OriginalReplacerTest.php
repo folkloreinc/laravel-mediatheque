@@ -98,7 +98,7 @@ class OriginalReplacerTest extends DatabaseTestCase
      */
     private function storedFiles(): array
     {
-        return array_values(Storage::disk('public')->allFiles());
+        return Storage::disk('public')->allFiles();
     }
 
     #[Test]

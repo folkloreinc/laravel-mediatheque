@@ -6,6 +6,10 @@ All notable changes to `folklore/laravel-mediatheque` 2.x are documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- A PDF probed by the local prober gets its `pages_count` again, read with Poppler's `pdfinfo` (`binaries.pdfinfo`), as 1.x did with Imagick. 2.0 read only its kind and mime, so the documents ingested since the upgrade had no page count. Poppler stays optional: without it, or for a PDF it can't read, the document is probed without `pages_count`, and its probe doesn't fail. Documents ingested earlier with 2.0 get theirs when probed again (#224).
+
 ## [2.0.0-alpha.22] - 2026-12-08
 
 ### Fixed
