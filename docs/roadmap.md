@@ -80,7 +80,7 @@ What the pilot needs for its reserved videos. URL import ([#91](https://github.c
 ## Parity with 1.x
 
 - [x] Documents: page thumbnails, with Poppler on the `ffmpeg` driver ([decisions/0025](decisions/0025-document-thumbnails-with-poppler.md), [#147](https://github.com/folkloreinc/laravel-mediatheque/issues/147)), in 2.0.0-alpha.13
-- [x] Documents: page count, read by the local prober with Poppler's `pdfinfo` ([#224](https://github.com/folkloreinc/laravel-mediatheque/issues/224))
+- [x] Documents: page count, read by the local prober with Poppler's `pdfinfo` ([#224](https://github.com/folkloreinc/laravel-mediatheque/issues/224)), in 2.0.0-alpha.23
 - [ ] Fonts: web fonts, family names
 - [ ] Animated GIF and WebP as video
 - [x] URL import behind an SSRF guard (`Source::url()`, [decisions/0032](decisions/0032-url-imports-and-the-ssrf-guard.md), [#91](https://github.com/folkloreinc/laravel-mediatheque/issues/91)), which `laravel-folklore` 2's media references then use, in 2.0.0-alpha.20
